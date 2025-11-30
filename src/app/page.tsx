@@ -14,6 +14,7 @@ import {
   Play,
 } from "lucide-react";
 import { TableclothCanvas } from "@/components/tablecloth-canvas";
+import { Slider } from "@/components/slider";
 import dynamic from "next/dynamic";
 
 // Dynamically import Three.js component to avoid SSR issues
@@ -216,17 +217,15 @@ export default function GeometryGuide() {
                         Fabric Length A
                       </label>
                       <div className="flex items-center gap-4">
-                        <input
-                          type="range"
-                          min="0.5"
-                          max="6"
-                          step="0.1"
+                        <Slider
+                          min={0.5}
+                          max={6}
+                          step={0.1}
                           value={tcA}
                           onChange={(e) => {
                             setTcA(parseFloat(e.target.value));
                             setTcProgress(0);
                           }}
-                          className="flex-1 h-2"
                         />
                         <span className="font-mono font-bold text-[#3D342B] w-14 text-right bg-white px-2 py-1 rounded-lg border border-[#E8E4DC]">
                           {tcA.toFixed(1)}m
@@ -238,17 +237,15 @@ export default function GeometryGuide() {
                         Fabric Length B
                       </label>
                       <div className="flex items-center gap-4">
-                        <input
-                          type="range"
-                          min="0.5"
-                          max="6"
-                          step="0.1"
+                        <Slider
+                          min={0.5}
+                          max={6}
+                          step={0.1}
                           value={tcB}
                           onChange={(e) => {
                             setTcB(parseFloat(e.target.value));
                             setTcProgress(0);
                           }}
-                          className="flex-1 h-2"
                         />
                         <span className="font-mono font-bold text-[#3D342B] w-14 text-right bg-white px-2 py-1 rounded-lg border border-[#E8E4DC]">
                           {tcB.toFixed(1)}m
@@ -287,14 +284,12 @@ export default function GeometryGuide() {
                         Table Diameter
                       </label>
                       <div className="flex items-center gap-4">
-                        <input
-                          type="range"
-                          min="0.5"
+                        <Slider
+                          min={0.5}
                           max={Math.max(0.5, tOptMax + 0.5)}
-                          step="0.1"
+                          step={0.1}
                           value={tableDiam}
                           onChange={(e) => setTableDiam(parseFloat(e.target.value))}
-                          className="flex-1 h-2"
                         />
                         <span className="font-mono font-bold text-[#3D342B] w-14 text-right bg-white px-2 py-1 rounded-lg border border-[#E8E4DC]">
                           {tableDiam.toFixed(1)}m
