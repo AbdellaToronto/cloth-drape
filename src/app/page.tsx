@@ -41,7 +41,7 @@ type CutMode = "straight" | "diagonal";
 export default function GeometryGuide() {
   const [viewMode, setViewMode] = useState<ViewMode>("blueprint");
   const [cutMode, setCutMode] = useState<CutMode>("straight");
-  const [zoom, setZoom] = useState(1.5);
+  const [zoom, setZoom] = useState(2.5); // Default: equivalent to 5 zoom-in taps from 1.5
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const lastPos = useRef({ x: 0, y: 0 });
@@ -96,7 +96,7 @@ export default function GeometryGuide() {
   // Reset view when switching modes
   useEffect(() => {
     setOffset({ x: 0, y: 0 });
-    setZoom(viewMode === "blueprint" ? 1.5 : 1.2);
+    setZoom(viewMode === "blueprint" ? 2.5 : 1.2);
   }, [viewMode]);
 
   // Mouse/Touch Handling
@@ -134,7 +134,7 @@ export default function GeometryGuide() {
   const handleZoomOut = () => setZoom((z) => Math.max(0.5, z - 0.2));
   const handleResetView = () => {
     setOffset({ x: 0, y: 0 });
-    setZoom(1.5);
+    setZoom(2.5);
   };
 
   return (
