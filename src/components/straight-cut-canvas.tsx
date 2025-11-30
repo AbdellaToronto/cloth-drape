@@ -137,6 +137,11 @@ export function StraightCutCanvas({
   const resultColor = isBetter ? "#2E7D32" : "#B45309";
   const resultBgOpacity = isBetter ? 0.1 : 0.05;
 
+  const resultWidth = longSide / 2;
+  const resultHeight = shortSide * 2;
+  const improvementPercent =
+    standardMax > 0 ? ((optimizedMax - standardMax) / standardMax) * 100 : 0;
+
   return (
     <div className="w-full h-full relative">
       <SmartCommentary
@@ -147,6 +152,10 @@ export function StraightCutCanvas({
         animationPhase={animationPhase}
         optimizedMax={optimizedMax}
         standardMax={standardMax}
+        cutMode="straight"
+        resultWidth={resultWidth}
+        resultHeight={resultHeight}
+        improvementPercent={improvementPercent}
       />
       <svg
         viewBox="-10 -10 20 20"

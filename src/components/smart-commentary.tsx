@@ -1,6 +1,16 @@
 "use client";
 
-import { Info, Lightbulb, CheckCircle2, AlertTriangle, Scissors, XCircle } from "lucide-react";
+import {
+  Info,
+  Lightbulb,
+  CheckCircle2,
+  AlertTriangle,
+  Scissors,
+  XCircle,
+  MoveDiagonal,
+} from "lucide-react";
+
+type CutMode = "straight" | "diagonal";
 
 interface SmartCommentaryProps {
   mode: "blueprint" | "reality";
@@ -12,6 +22,10 @@ interface SmartCommentaryProps {
   animationPhase?: "idle" | "animating" | "complete";
   optimizedMax?: number;
   standardMax?: number;
+  cutMode?: CutMode;
+  resultWidth?: number;
+  resultHeight?: number;
+  improvementPercent?: number;
 }
 
 export function SmartCommentary({
@@ -24,11 +38,24 @@ export function SmartCommentary({
   animationPhase = "idle",
   optimizedMax = 0,
   standardMax = 0,
+  cutMode = "straight",
+  resultWidth,
+  resultHeight,
+  improvementPercent,
 }: SmartCommentaryProps) {
   // Calculate improvement percentage
-  const improvement = standardMax > 0 ? ((optimizedMax - standardMax) / standardMax) * 100 : 0;
+  const improvement =
+    improvementPercent !== undefined
+      ? improvementPercent
+      : standardMax > 0
+        ? ((optimizedMax - standardMax) / standardMax) * 100
+        : 0;
 
   const renderBlueprintContent = () => {
+    if (cutMode === "diagonal") {
+      return renderDiagonalContent();
+    }
+
     // During animation
     if (animationPhase === "animating") {
       return (
@@ -128,6 +155,88 @@ export function SmartCommentary({
         </div>
       );
     }
+  };
+
+  const renderDiagonalContent = () => {
+    const newWidth = resultWidth ?? 2 * currentLongSide; // fallback
+    const newHeight = resultHeight ?? currentLongSide;
+
+    if (animationPhase === "animating") {
+      return (
+        <div className="flex items-start gap-2">
+          <MoveDiagonal size={16} className="text-[#C2410C] mt-0.5 shrink-0 animate-pulse" />
+          <div>
+            <p className="font-bold text-[#C2410C] font-[family-name:var(--font-fraunces)]">
+              Diagonal reassembly in progress...
+            </p>
+            <p className="mt-1 text-[#8C8479] text-xs">
+              We rotate the triangular halves to form a tall diamond with diagonals L and 2W.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    if (animationPhase === "complete") {
+      return (
+        <div className="space-y-2">
+          <div className="flex items-start gap-2">
+            {isBetter ? (
+              <CheckCircle2 size={16} className="text-[#15803d] mt-0.5 shrink-0" />
+            ) : (
+              <AlertTriangle size={16} className="text-[#B45309] mt-0.5 shrink-0" />
+            )}
+
+            <div>
+              <p
+                className={`font-bold font-[family-name:var(--font-fraunces)] ${
+                  isBetter ? "text-[#15803d]" : "text-[#B45309]"
+                }`}
+              >
+                {isBetter ? "Diagonal Success" : "Limited Gain"}
+              </p>
+              <p className="mt-1 text-[#8C8479] text-xs">
+                New diamond shape:{" "}
+                <span className="font-mono font-bold text-[#3D342B]">
+                  {newHeight.toFixed(2)}m × {newWidth.toFixed(2)}m
+                </span>
+              </p>
+              <p
+                className={`mt-1 text-xs font-bold ${
+                  isBetter ? "text-[#15803d]" : "text-[#B45309]"
+                }`}
+              >
+                {isBetter
+                  ? `+${improvement.toFixed(0)}% larger circle`
+                  : "Smaller than the straight-cut circle"}
+              </p>
+            </div>
+          </div>
+          {!isBetter && (
+            <p className="text-[11px] text-[#8C8479] leading-snug">
+              Diagonal joins preserve length but don&apos;t double the width. Try the straight cut
+              for square tables.
+            </p>
+          )}
+        </div>
+      );
+    }
+
+    // Idle state for diagonal
+    return (
+      <div className="flex items-start gap-2">
+        <MoveDiagonal size={16} className="text-[#C2410C] mt-0.5 shrink-0" />
+        <div>
+          <p className="font-bold text-[#3D342B] font-[family-name:var(--font-fraunces)]">
+            Diamond Layout Ready
+          </p>
+          <p className="mt-1 text-[#8C8479] text-xs">
+            Cutting corner-to-corner lets us fold the fabric into a tall diamond (height L, width 2W).
+          </p>
+          <p className="mt-1 text-xs text-[#8C8479] italic">Great for runners and modern angles.</p>
+        </div>
+      </div>
+    );
   };
 
   return (
