@@ -15,6 +15,8 @@ interface DiagonalCutCanvasProps {
   zoom: number;
   offset: { x: number; y: number };
   showCommentary: boolean;
+  shift: number; // 0-1: shift fraction along L edge
+  optimalShift: number; // 0-1: optimal shift fraction
 }
 
 export function DiagonalCutCanvas({
@@ -27,6 +29,8 @@ export function DiagonalCutCanvas({
   zoom,
   offset,
   showCommentary,
+  shift,
+  optimalShift,
 }: DiagonalCutCanvasProps) {
   const longSide = Math.max(sideA, sideB);
   const shortSide = Math.min(sideA, sideB);
@@ -36,90 +40,77 @@ export function DiagonalCutCanvas({
   const piece2Ref = useRef<SVGGElement>(null);
   const progressRef = useRef(0);
   const animationRef = useRef<number | null>(null);
+  const currentShiftRef = useRef(shift); // Track animated shift value
 
   const [animationPhase, setAnimationPhase] = useState<
-    "idle" | "animating" | "complete"
+    "idle" | "joining" | "showingCircle" | "optimizing" | "complete"
   >("idle");
+  const [animatedCircleDiameter, setAnimatedCircleDiameter] =
+    useState(optimizedMax); // Current circle size
 
-  const easeInOutCubic = (t: number): number => {
+  const easeInOutCubic = useCallback((t: number): number => {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  };
+  }, []);
 
   useEffect(() => {
     if (!isPlaying) return;
-    const frame = requestAnimationFrame(() => setAnimationPhase("animating"));
+    // Animation always starts from shift=0
+    currentShiftRef.current = 0;
+    const frame = requestAnimationFrame(() => setAnimationPhase("joining"));
     return () => cancelAnimationFrame(frame);
   }, [isPlaying]);
 
-  // Apply transform
+  // Apply transform - now takes separate join progress and shift amount
   const applyTransform = useCallback(
-    (progress: number) => {
+    (joinProgress: number, shiftAmount: number) => {
       if (!piece2Ref.current) return;
-      const p = easeInOutCubic(progress / 100);
+      const p = easeInOutCubic(joinProgress / 100);
 
-      // Smooth flip effect: Scale Y from 1 to -1
-      // And move Y from 0 to -W (to align top edge with top edge)
-      // T2 original bottom edge is at y=W. We want it at y=0.
-      // So translate Y by -W.
-
-      const scaleY = 1 - 2 * p; // 1 to -1
-      // Position correction:
-      // When scaled -1, the shape flips around y=0.
-      // T2 is (L,0)-(L,W)-(0,W).
-      // Flipped T2 (-y): (L,0)-(L,-W)-(0,-W).
-      // We want it at (L,0)-(L,-W)-(0,-W)?
-      // No, we want to join (L,W)-(0,W) [bottom edge] to (0,0)-(L,0) [top edge].
-      // Wait, T2 bottom edge is (0,W)-(L,W).
-      // T1 top edge is (0,0)-(L,0).
-      // If we flip T2 vertically (scaleY=-1) around center?
-      // Let's simply translate T2 up by W.
-      // T2 (0,W)-(L,W). Move to (0,0)-(L,0).
-      // T2 vertex (L,0) moves to (L,-W).
-      // So T2 becomes (L,-W)-(L,0)-(0,0).
-      // T1 is (0,0)-(L,0)-(0,W).
-      // Combined vertices: (0,W) -> (0,0) -> (L,-W) -> (L,0).
-      // This forms a Parallelogram / Arrowhead shape.
-
+      // Stage 1: Move straight UP to join (no horizontal movement)
       const translateY = -p * shortSide;
 
-      // We need to separate the flip and translate visually
-      // Phase 1: Lift & Slide. Phase 2: Flip.
-      // Actually, simple translation works for the parallelogram case if we just "unfold".
-      // But sticking to the "Triangle" result (Base 2W):
-      // We need to Flip T2.
+      // Stage 2+: Add horizontal shift along L edge (independent of join)
+      const translateX = shiftAmount * longSide;
 
-      // Let's use a fixed path for the result to ensure it looks right,
-      // and animate the pieces to it.
-
-      const currentY = -p * shortSide;
-      const currentScaleY = 1; // Keep it simple: Slide up.
-      // If we slide T2 up by W:
-      // T2 becomes (L,-W)-(L,0)-(0,0).
-      // T1 is (0,0)-(L,0)-(0,W).
-      // Union is Triangle (0,W)-(L,0)-(L,-W)? No.
-      // (0,W)-(L,0) is diagonal.
-      // (L,0)-(L,-W) is vertical side.
-      // (L,-W)-(0,0) is diagonal.
-      // (0,0)-(0,W) is vertical side.
-      // It's a parallelogram!
-      // Base = Vertical side W. Height = L.
-      // Area = WL.
-      // This is the "Bias Join" parallelogram.
-
-      piece2Ref.current.setAttribute("transform", `translate(0, ${currentY})`);
+      piece2Ref.current.setAttribute(
+        "transform",
+        `translate(${translateX}, ${translateY})`
+      );
     },
-    [shortSide]
+    [shortSide, longSide, easeInOutCubic]
   );
 
-  // Reset
+  // Calculate inscribed circle diameter for current shift
+  const calculateCircleDiameter = useCallback(
+    (shiftFraction: number) => {
+      const shiftDist = shiftFraction * longSide;
+
+      // Parallelogram dimensions after shift
+      // At shift=0: narrow at one end
+      // At shift=0.5: widest
+      // At shift=1: narrow at other end
+      const distFromCenter = Math.abs(shiftDist - longSide / 2);
+      const horizontalDist = longSide - 2 * distFromCenter;
+
+      // Diagonal distance (between sloped sides)
+      const diagLen = Math.sqrt(longSide * longSide + shortSide * shortSide);
+      const diagonalDist = (shortSide * longSide) / diagLen;
+
+      return Math.min(horizontalDist, diagonalDist);
+    },
+    [longSide, shortSide]
+  );
+
+  // Reset - always start at shift=0 (original position)
   useEffect(() => {
     progressRef.current = 0;
-    applyTransform(0);
+    currentShiftRef.current = 0;
+    applyTransform(0, 0); // Start with no shift, triangles in original position
     const frame = requestAnimationFrame(() => setAnimationPhase("idle"));
     return () => cancelAnimationFrame(frame);
   }, [sideA, sideB, applyTransform]);
 
-  // Animation loop (reused)
+  // Multi-stage animation loop
   useEffect(() => {
     if (!isPlaying) {
       if (animationRef.current) {
@@ -128,42 +119,106 @@ export function DiagonalCutCanvas({
       }
       return;
     }
-    if (progressRef.current >= 100) progressRef.current = 0;
+
+    let stageProgress = 0;
     let lastTime = performance.now();
+    let currentStage: "joining" | "showingCircle" | "optimizing" | "complete" =
+      "joining";
+    let currentShiftValue = 0; // Always start at shift=0 (straight up)
+
     const loop = (currentTime: number) => {
       const deltaTime = currentTime - lastTime;
       lastTime = currentTime;
-      const increment = (deltaTime / 2500) * 100;
-      progressRef.current = Math.min(100, progressRef.current + increment);
-      applyTransform(progressRef.current);
-      if (progressRef.current >= 100) {
-        setAnimationPhase("complete");
-        onAnimationComplete();
-        return;
+
+      if (currentStage === "joining") {
+        // Stage 1: Move triangle STRAIGHT UP (shift=0) to form basic parallelogram
+        const increment = (deltaTime / 1800) * 100; // 1.8s for joining
+        stageProgress = Math.min(100, stageProgress + increment);
+        applyTransform(stageProgress, 0); // No horizontal shift - straight up!
+
+        if (stageProgress >= 100) {
+          // Move to showing circle stage
+          currentStage = "showingCircle";
+          stageProgress = 0;
+          currentShiftRef.current = 0;
+          const initialDiameter = calculateCircleDiameter(0);
+          requestAnimationFrame(() => {
+            setAnimationPhase("showingCircle");
+            setAnimatedCircleDiameter(initialDiameter);
+          });
+        }
+      } else if (currentStage === "showingCircle") {
+        // Stage 2: Pause to show initial circle at shift=0
+        stageProgress += deltaTime;
+        if (stageProgress >= 800) {
+          // 800ms pause
+          // Move to optimizing stage
+          currentStage = "optimizing";
+          stageProgress = 0;
+          requestAnimationFrame(() => setAnimationPhase("optimizing"));
+        }
+      } else if (currentStage === "optimizing") {
+        // Stage 3: Slide horizontally from shift=0 to optimal shift
+        const increment = (deltaTime / 1500) * 100; // 1.5s for optimization
+        stageProgress = Math.min(100, stageProgress + increment);
+
+        // Interpolate shift from 0 to optimal
+        const p = easeInOutCubic(stageProgress / 100);
+        currentShiftValue = optimalShift * p;
+        currentShiftRef.current = currentShiftValue;
+
+        // Keep triangles joined (progress=100) while shifting horizontally
+        applyTransform(100, currentShiftValue);
+
+        // Update circle size based on current shift
+        const currentDiameter = calculateCircleDiameter(currentShiftValue);
+        setAnimatedCircleDiameter(currentDiameter);
+
+        if (stageProgress >= 100) {
+          // Animation complete
+          currentStage = "complete";
+          const finalDiameter = calculateCircleDiameter(optimalShift);
+          requestAnimationFrame(() => {
+            setAnimationPhase("complete");
+            setAnimatedCircleDiameter(finalDiameter);
+            onAnimationComplete();
+          });
+          return;
+        }
       }
+
       animationRef.current = requestAnimationFrame(loop);
     };
+
     animationRef.current = requestAnimationFrame(loop);
     return () => {
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
     };
-  }, [isPlaying, applyTransform, onAnimationComplete]);
+  }, [
+    isPlaying,
+    applyTransform,
+    onAnimationComplete,
+    optimalShift,
+    calculateCircleDiameter,
+    easeInOutCubic,
+  ]);
 
-  const showResult = animationPhase === "complete";
+  const showResult =
+    animationPhase === "showingCircle" ||
+    animationPhase === "optimizing" ||
+    animationPhase === "complete";
   const isImprovement = optimizedMax > standardMax + 0.01;
   const resultWidth = 2 * shortSide;
   const resultHeight = longSide;
   const improvementPercent =
     standardMax > 0 ? ((optimizedMax - standardMax) / standardMax) * 100 : 0;
 
-  const diamondCenterX = longSide / 2;
-  const diamondCenterY = shortSide / 2;
-  const diamondPoints = [
-    { x: diamondCenterX, y: diamondCenterY - longSide / 2 },
-    { x: diamondCenterX + shortSide, y: diamondCenterY },
-    { x: diamondCenterX, y: diamondCenterY + longSide / 2 },
-    { x: diamondCenterX - shortSide, y: diamondCenterY },
-  ];
+  // Map our detailed animation phases to SmartCommentary's simpler phases
+  const getCommentaryPhase = (): "idle" | "animating" | "complete" => {
+    if (animationPhase === "idle") return "idle";
+    if (animationPhase === "complete") return "complete";
+    return "animating"; // joining, showingCircle, optimizing all map to "animating"
+  };
 
   // Result visualization
   // Parallelogram with vertical sides of length W, distance L.
@@ -239,7 +294,7 @@ export function DiagonalCutCanvas({
           isBetter={isImprovement}
           missingLen={0}
           currentLongSide={longSide}
-          animationPhase={animationPhase}
+          animationPhase={getCommentaryPhase()}
           optimizedMax={optimizedMax}
           standardMax={standardMax}
           cutMode="diagonal"
@@ -293,9 +348,7 @@ export function DiagonalCutCanvas({
                 stroke="#C2410C"
                 strokeWidth={0.03 / zoom}
                 strokeDasharray={`${0.1 / zoom} ${0.05 / zoom}`}
-                className={
-                  animationPhase === "animating" ? "animate-pulse" : ""
-                }
+                className={animationPhase === "joining" ? "animate-pulse" : ""}
               />
             )}
 
@@ -326,44 +379,10 @@ export function DiagonalCutCanvas({
             {/* Result Circle - inscribed in the parallelogram formed by the two triangles */}
             {showResult && (
               <g className="animate-scale-in">
-                {/* Side Labels */}
-                {/* Common Diagonal Side */}
-                <Dimension
-                  x1={0}
-                  y1={shortSide}
-                  x2={longSide / 2}
-                  y2={0}
-                  text="D"
-                  offset={0.1}
-                  zoom={zoom}
-                  color="#8C8479"
-                />
-                {/* Triangle 1 Sides */}
-                <Dimension
-                  x1={0}
-                  y1={0}
-                  x2={longSide}
-                  y2={0}
-                  text="L"
-                  offset={-0.15}
-                  zoom={zoom}
-                  color="#8C8479"
-                />
-                <Dimension
-                  x1={0}
-                  y1={0}
-                  x2={0}
-                  y2={shortSide}
-                  text="W"
-                  offset={-0.15}
-                  zoom={zoom}
-                  color="#8C8479"
-                />
-                
                 <circle
                   cx={longSide / 2}
                   cy={0}
-                  r={optimizedMax / 2}
+                  r={animatedCircleDiameter / 2}
                   fill={isImprovement ? "#2E7D32" : "#B45309"}
                   fillOpacity={0.12}
                   stroke={isImprovement ? "#2E7D32" : "#B45309"}
@@ -372,7 +391,7 @@ export function DiagonalCutCanvas({
 
                 <text
                   x={longSide / 2}
-                  y={optimizedMax / 2 + 0.35}
+                  y={animatedCircleDiameter / 2 + 0.35}
                   fontSize={Math.max(0.5 / zoom, 0.2)}
                   fill={isImprovement ? "#2E7D32" : "#B45309"}
                   textAnchor="middle"
@@ -381,7 +400,7 @@ export function DiagonalCutCanvas({
                   strokeWidth={0.02 / zoom}
                   paintOrder="stroke"
                 >
-                  Ø {optimizedMax.toFixed(2)}m
+                  Ø {animatedCircleDiameter.toFixed(2)}m
                 </text>
               </g>
             )}

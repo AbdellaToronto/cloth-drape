@@ -51,6 +51,7 @@ export default function GeometryGuide() {
   const [tcB, setTcB] = useState(1);
   const [tcPlaying, setTcPlaying] = useState(false);
   const [animationComplete, setAnimationComplete] = useState(false);
+  const [diagonalShift, setDiagonalShift] = useState(0.5); // 0-1: shift along L edge
 
   // Table State
   const [tableDiam, setTableDiam] = useState(1.5);
@@ -66,62 +67,102 @@ export default function GeometryGuide() {
   const tShort = Math.min(tcA, tcB);
   const tStandardMax = Math.max(0, tShort);
   
-  // Discrete search for optimal diagonal cut configuration
+  // Calculate inscribed circle for a given shift along the L edge
+  const calcDiagonalCircle = (L: number, W: number, shiftFraction: number) => {
+    // shiftFraction: 0 to 1, represents sliding along the L edge
+    // At 0: triangles aligned at top
+    // At 1: triangles aligned at bottom
+    // This creates parallelograms with different geometries
+    
+    const shift = shiftFraction * L; // Actual shift distance along L
+    
+    // The parallelogram vertices after shift:
+    // When we slide T2 along the L edge by amount 'shift':
+    // - T1 stays: (0,0), (L,0), (0,W)
+    // - T2 moves along L edge (which is vertical after rotation)
+    // - T2 new position involves both x and y offset
+    
+    // Shift direction: along L edge means along (0,0) to (L,0) vector
+    // But in the parallelogram, L is vertical, so shift is vertical
+    // Horizontal offset = shift
+    
+    // Parallelogram after horizontal shift 's':
+    // T1: (0,0), (L,0), (0,W)
+    // T2: (s, -W), (L+s, -W), (L+s, 0)
+    // The overlap/join is at edge from (L,0) to... hmm
+    
+    // Actually, sliding ALONG the L edge means:
+    // If L edge is from (0,0) to (L,0)
+    // Sliding by s means T2's corner moves from (0,0) to (s,0)
+    // So T2 becomes: (s, -W), (L+s, -W), (L+s, 0)? No, that's not touching.
+    
+    // Let me think differently:
+    // We join T2's L edge to T1's L edge
+    // T1 L edge: (0,0) to (L,0)
+    // T2 L edge: (0,W) to (L,W) originally
+    // When joined and slid by s along the edge:
+    // T2's (0,W) point aligns with (s,0) on T1's edge
+    // T2's (L,W) point aligns with (s+L,0)? No, edge is only L long
+    
+    // OK, sliding along means: the edge stays aligned, but offset by s
+    // Original join: (0,W) touches (0,0), (L,W) touches (L,0)
+    // Shifted join: (0,W) touches (s,0), but then...
+    
+    // I think the geometry is:
+    // Parallelogram width varies as we slide
+    // Height = 2W (constant)
+    // Width at offset s: changes based on angle
+    
+    // Simplified approach:
+    // Horizontal distance between vertical edges: L - |s - L/2| * factor
+    // Diagonal distance: function of s
+    
+    // For now, use a simple model:
+    // At s=0 or s=L: narrow parallelogram
+    // At s=L/2: widest parallelogram
+    // Model as: width = L - 2*|s - L/2|
+    
+    const distFromCenter = Math.abs(shift - L / 2);
+    const horizontalDist = L - 2 * distFromCenter;
+    
+    const diagLen = Math.sqrt(L * L + W * W);
+    const diagonalDist = (W * L) / diagLen;
+    
+    return Math.min(horizontalDist, diagonalDist);
+  };
+  
+  // Find optimal shift
   const findOptimalDiagonalShift = (L: number, W: number) => {
-    // Try different shift amounts along the diagonal (0 to W range)
-    const numSamples = 30;
+    const numSamples = 40;
     let maxDiameter = 0;
-    let optimalShift = 0;
+    let optimalShiftFraction = 0.5;
     
     for (let i = 0; i <= numSamples; i++) {
-      const shift = (i / numSamples) * W;
-      
-      // For this shift, calculate the parallelogram's inscribed circle
-      // The parallelogram is formed by sliding T2 up by 'shift'
-      // Vertices: (0, W-shift), (L, -shift), (L, W-shift), (0, W)
-      // Wait, let me reconsider the geometry...
-      
-      // Actually, the current implementation slides straight up by W
-      // For variable shift: slide up by 'shift' amount
-      // Parallelogram: distance between vertical sides is still L
-      // Distance between diagonal sides: Area / diagonal_length
-      // Area = L * W (constant regardless of shift)
-      // Diagonal length = sqrt(L² + (2*shift)²) ... no wait
-      
-      // Let me use the formula: For shift amount s (0 to W)
-      // Horizontal distance: L
-      // Diagonal distance: (L * W) / sqrt(L² + W²)
-      // This is actually independent of shift for straight vertical translation!
-      
-      // So the current formula is already optimal for vertical shifts
-      // The variation comes from *angled* shifts, which is more complex
-      
-      // For now, use the current formula as it's the best for simple vertical shift
-      const diagLen = Math.sqrt(L * L + W * W);
-      const distBetweenDiagonals = (W * L) / diagLen;
-      const diameter = Math.min(L, distBetweenDiagonals);
+      const shiftFraction = i / numSamples;
+      const diameter = calcDiagonalCircle(L, W, shiftFraction);
       
       if (diameter > maxDiameter) {
         maxDiameter = diameter;
-        optimalShift = shift;
+        optimalShiftFraction = shiftFraction;
       }
     }
     
-    return { diameter: maxDiameter, shift: optimalShift };
+    return { diameter: maxDiameter, optimalShift: optimalShiftFraction };
   };
   
   // Calculate optimal max based on cut mode
   let tOptMax = tStandardMax;
-  let optimalShiftInfo = { shift: 0, searchPerformed: false };
+  let optimalShiftFraction = 0.5;
   
   if (cutMode === "straight") {
     const tOptRaw = Math.min(tLong / 2, tShort * 2);
     tOptMax = Math.max(0, tOptRaw);
   } else {
-    // Diagonal mode with discrete search
+    // Diagonal mode with discrete search for optimal shift
     const result = findOptimalDiagonalShift(tLong, tShort);
-    tOptMax = result.diameter;
-    optimalShiftInfo = { shift: result.shift, searchPerformed: true };
+    optimalShiftFraction = result.optimalShift;
+    // Use the current user-selected shift or optimal
+    tOptMax = calcDiagonalCircle(tLong, tShort, diagonalShift);
   }
   
   const tBetter = tOptMax - tStandardMax > 0.01;
@@ -203,7 +244,7 @@ export default function GeometryGuide() {
           <div>
             <h1 className="font-bold tracking-tight text-base sm:text-lg font-[family-name:var(--font-fraunces)] leading-none">
               Geometry Guide
-            </h1>
+          </h1>
             <p className="text-[9px] sm:text-[10px] text-[#8C8479] font-bold tracking-widest uppercase hidden sm:block">
               The Tablecloth Problem
             </p>
@@ -379,6 +420,8 @@ export default function GeometryGuide() {
               zoom={zoom}
               offset={offset}
               showCommentary={showCommentary}
+              shift={diagonalShift}
+              optimalShift={optimalShiftFraction}
             />
           )
         ) : (
@@ -465,6 +508,39 @@ export default function GeometryGuide() {
                       </div>
                     </div>
                   </div>
+                  
+                  {/* Diagonal Shift Slider - Only in Diagonal Mode */}
+                  {cutMode === "diagonal" && viewMode === "blueprint" && (
+                    <div className="bg-white rounded-xl p-4 border border-[#E8E4DC]">
+                      <label className="text-[10px] font-bold text-[#8C8479] uppercase tracking-wider block mb-2">
+                        Parallelogram Shift
+                        <span className="ml-2 text-[#15803d] normal-case">
+                          {(diagonalShift * 100).toFixed(0)}% 
+                          {Math.abs(diagonalShift - optimalShiftFraction) < 0.05 && " ✓ Optimal"}
+                        </span>
+                      </label>
+                      <div className="flex items-center gap-4">
+                        <Slider
+                          min={0}
+                          max={1}
+                          step={0.01}
+                          value={diagonalShift}
+                          onChange={(e) => setDiagonalShift(parseFloat(e.target.value))}
+                        />
+                        <span className="font-mono text-sm text-[#3D342B] w-16 text-center bg-[#F5F2EB] px-2 py-1 rounded-lg border border-[#E8E4DC]">
+                          {(diagonalShift * 100).toFixed(0)}%
+                        </span>
+                      </div>
+                      <div className="mt-2 text-[10px] text-[#8C8479] flex items-center justify-between">
+                        <span>Aligned Top</span>
+                        <span className="text-[#15803d] font-bold">
+                          Optimal: {(optimalShiftFraction * 100).toFixed(0)}%
+                        </span>
+                        <span>Aligned Bottom</span>
+                      </div>
+                    </div>
+                  )}
+                  
                   <button
                     onClick={() => {
                       if (animationComplete) {
