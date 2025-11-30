@@ -5,7 +5,7 @@ import { SvgDefinitions } from "./svg-definitions";
 import { Dimension } from "./dimension";
 import { SmartCommentary } from "./smart-commentary";
 
-interface TableclothCanvasProps {
+interface StraightCutCanvasProps {
   sideA: number;
   sideB: number;
   isPlaying: boolean;
@@ -17,7 +17,7 @@ interface TableclothCanvasProps {
   offset: { x: number; y: number };
 }
 
-export function TableclothCanvas({
+export function StraightCutCanvas({
   sideA,
   sideB,
   isPlaying,
@@ -27,7 +27,7 @@ export function TableclothCanvas({
   standardMax,
   zoom,
   offset,
-}: TableclothCanvasProps) {
+}: StraightCutCanvasProps) {
   const longSide = Math.max(sideA, sideB);
   const shortSide = Math.min(sideA, sideB);
   const isVertical = sideB > sideA;

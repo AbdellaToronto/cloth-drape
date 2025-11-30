@@ -15,8 +15,10 @@ import {
   Calculator,
   ChevronDown,
   ChevronUp,
+  MoveDiagonal,
 } from "lucide-react";
-import { TableclothCanvas } from "@/components/tablecloth-canvas";
+import { StraightCutCanvas } from "@/components/straight-cut-canvas";
+import { DiagonalCutCanvas } from "@/components/diagonal-cut-canvas";
 import { Slider } from "@/components/slider";
 import { EducationalOverlay } from "@/components/educational-overlay";
 import { MathPanel } from "@/components/math-panel";
@@ -31,9 +33,11 @@ const ThreeDrapeCanvas = dynamic(
 );
 
 type ViewMode = "blueprint" | "reality";
+type CutMode = "straight" | "diagonal";
 
 export default function GeometryGuide() {
   const [viewMode, setViewMode] = useState<ViewMode>("blueprint");
+  const [cutMode, setCutMode] = useState<CutMode>("straight");
   const [zoom, setZoom] = useState(1.5);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -57,8 +61,20 @@ export default function GeometryGuide() {
   const tLong = Math.max(tcA, tcB);
   const tShort = Math.min(tcA, tcB);
   const tStandardMax = Math.max(0, tShort);
-  const tOptRaw = Math.min(tLong / 2, tShort * 2);
-  const tOptMax = Math.max(0, tOptRaw);
+  
+  // Calculate optimal max based on cut mode
+  let tOptMax = tStandardMax;
+  if (cutMode === "straight") {
+    const tOptRaw = Math.min(tLong / 2, tShort * 2);
+    tOptMax = Math.max(0, tOptRaw);
+  } else {
+    // Diagonal mode (Isosceles Triangle)
+    // Max Incircle of Isosceles Triangle (Base 2W, Height L)
+    // d = 2LW / (W + sqrt(L^2 + W^2))
+    const diagLen = Math.sqrt(tLong * tLong + tShort * tShort);
+    tOptMax = (2 * tLong * tShort) / (tShort + diagLen);
+  }
+  
   const tBetter = tOptMax - tStandardMax > 0.01;
 
   // Show educational overlay on first visit
@@ -105,7 +121,7 @@ export default function GeometryGuide() {
   useEffect(() => {
     setAnimationComplete(false);
     setTcPlaying(false);
-  }, [tcA, tcB]);
+  }, [tcA, tcB, cutMode]);
 
   const handleZoomIn = () => setZoom((z) => Math.min(5, z + 0.2));
   const handleZoomOut = () => setZoom((z) => Math.max(0.5, z - 0.2));
@@ -196,6 +212,32 @@ export default function GeometryGuide() {
         onTouchMove={(e) => handleMove(e.touches[0].clientX, e.touches[0].clientY)}
         onTouchEnd={handleEnd}
       >
+        {/* Cut Mode Toggle (Only in Blueprint mode) */}
+        {viewMode === "blueprint" && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-white/95 backdrop-blur-sm shadow-md border border-[#E8E4DC] rounded-lg p-1 flex gap-1">
+            <button
+              onClick={() => setCutMode("straight")}
+              className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                cutMode === "straight" 
+                  ? "bg-[#3D342B] text-white" 
+                  : "text-[#8C8479] hover:bg-[#F5F2EB]"
+              }`}
+            >
+              Straight
+            </button>
+            <button
+              onClick={() => setCutMode("diagonal")}
+              className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${
+                cutMode === "diagonal" 
+                  ? "bg-[#3D342B] text-white" 
+                  : "text-[#8C8479] hover:bg-[#F5F2EB]"
+              }`}
+            >
+              <MoveDiagonal size={12} /> Diagonal
+            </button>
+          </div>
+        )}
+
         {/* Left Side: Zoom Controls */}
         <div className="absolute top-4 left-4 z-20 flex flex-col gap-1.5 bg-white/95 backdrop-blur-sm shadow-lg border border-[#E8E4DC] rounded-xl p-2">
           <button
@@ -253,17 +295,30 @@ export default function GeometryGuide() {
         </div>
 
         {viewMode === "blueprint" ? (
-          <TableclothCanvas
-            sideA={tcA}
-            sideB={tcB}
-            isPlaying={tcPlaying}
-            onAnimationComplete={handleAnimationComplete}
-            isBetter={tBetter}
-            optimizedMax={tOptMax}
-            standardMax={tStandardMax}
-            zoom={zoom}
-            offset={offset}
-          />
+          cutMode === "straight" ? (
+            <StraightCutCanvas
+              sideA={tcA}
+              sideB={tcB}
+              isPlaying={tcPlaying}
+              onAnimationComplete={handleAnimationComplete}
+              isBetter={tBetter}
+              optimizedMax={tOptMax}
+              standardMax={tStandardMax}
+              zoom={zoom}
+              offset={offset}
+            />
+          ) : (
+            <DiagonalCutCanvas
+              sideA={tcA}
+              sideB={tcB}
+              isPlaying={tcPlaying}
+              onAnimationComplete={handleAnimationComplete}
+              optimizedMax={tOptMax}
+              standardMax={tStandardMax}
+              zoom={zoom}
+              offset={offset}
+            />
+          )
         ) : (
           <ThreeDrapeCanvas
             tableDiameter={tableDiam}
