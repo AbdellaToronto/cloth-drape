@@ -18,6 +18,7 @@ import {
   MoveDiagonal,
   CheckCircle2,
   AlertTriangle,
+  Info,
 } from "lucide-react";
 import { StraightCutCanvas } from "@/components/straight-cut-canvas";
 import { DiagonalCutCanvas } from "@/components/diagonal-cut-canvas";
@@ -58,6 +59,7 @@ export default function GeometryGuide() {
   const [showEducation, setShowEducation] = useState(false);
   const [showMathPanel, setShowMathPanel] = useState(false); // Collapsed by default on mobile
   const [showMathPanelDesktop, setShowMathPanelDesktop] = useState(true);
+  const [showCommentary, setShowCommentary] = useState(true);
 
   // Calculations
   const tLong = Math.max(tcA, tcB);
@@ -267,6 +269,17 @@ export default function GeometryGuide() {
           >
             <Move size={18} />
           </button>
+          {viewMode === "blueprint" && (
+            <button
+              onClick={() => setShowCommentary(!showCommentary)}
+              className={`p-2 hover:bg-[#F5F2EB] rounded-lg transition-colors ${
+                showCommentary ? "text-[#C2410C]" : "text-[#8C8479]"
+              }`}
+              aria-label="Toggle commentary"
+            >
+              <Info size={18} />
+            </button>
+          )}
         </div>
 
         {/* Right Side: Math Panel (Desktop) */}
@@ -311,6 +324,7 @@ export default function GeometryGuide() {
               standardMax={tStandardMax}
               zoom={zoom}
               offset={offset}
+              showCommentary={showCommentary}
             />
           ) : (
             <DiagonalCutCanvas
@@ -322,6 +336,7 @@ export default function GeometryGuide() {
               standardMax={tStandardMax}
               zoom={zoom}
               offset={offset}
+              showCommentary={showCommentary}
             />
           )
         ) : (

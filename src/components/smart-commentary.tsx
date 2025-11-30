@@ -167,10 +167,10 @@ export function SmartCommentary({
           <MoveDiagonal size={16} className="text-[#C2410C] mt-0.5 shrink-0 animate-pulse" />
           <div>
             <p className="font-bold text-[#C2410C] font-[family-name:var(--font-fraunces)]">
-              Diagonal reassembly in progress...
+              Sliding Triangles...
             </p>
             <p className="mt-1 text-[#8C8479] text-xs">
-              We rotate the triangular halves to form a tall diamond with diagonals L and 2W.
+              Watch how cutting diagonally and sliding the pieces creates a parallelogram shape.
             </p>
           </div>
         </div>
@@ -196,7 +196,7 @@ export function SmartCommentary({
                 {isBetter ? "Diagonal Success" : "Limited Gain"}
               </p>
               <p className="mt-1 text-[#8C8479] text-xs">
-                New diamond shape:{" "}
+                Parallelogram formed:{" "}
                 <span className="font-mono font-bold text-[#3D342B]">
                   {newHeight.toFixed(2)}m × {newWidth.toFixed(2)}m
                 </span>
@@ -208,14 +208,13 @@ export function SmartCommentary({
               >
                 {isBetter
                   ? `+${improvement.toFixed(0)}% larger circle`
-                  : "Smaller than the straight-cut circle"}
+                  : `Circle: Ø ${optimizedMax.toFixed(2)}m (worse than straight)`}
               </p>
             </div>
           </div>
           {!isBetter && (
             <p className="text-[11px] text-[#8C8479] leading-snug">
-              Diagonal joins preserve length but don&apos;t double the width. Try the straight cut
-              for square tables.
+              The parallelogram&apos;s diagonal sides limit the inscribed circle. Straight cut usually wins!
             </p>
           )}
         </div>
@@ -228,12 +227,12 @@ export function SmartCommentary({
         <MoveDiagonal size={16} className="text-[#C2410C] mt-0.5 shrink-0" />
         <div>
           <p className="font-bold text-[#3D342B] font-[family-name:var(--font-fraunces)]">
-            Diamond Layout Ready
+            Diagonal Cut Ready
           </p>
           <p className="mt-1 text-[#8C8479] text-xs">
-            Cutting corner-to-corner lets us fold the fabric into a tall diamond (height L, width 2W).
+            Diagonal cuts create a parallelogram when pieces slide together. Circle size is limited by diagonal sides.
           </p>
-          <p className="mt-1 text-xs text-[#8C8479] italic">Great for runners and modern angles.</p>
+          <p className="mt-1 text-xs text-[#B45309] italic">Usually smaller than straight cut!</p>
         </div>
       </div>
     );

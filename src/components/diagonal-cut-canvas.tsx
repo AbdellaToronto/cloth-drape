@@ -14,6 +14,7 @@ interface DiagonalCutCanvasProps {
   standardMax: number;
   zoom: number;
   offset: { x: number; y: number };
+  showCommentary: boolean;
 }
 
 export function DiagonalCutCanvas({
@@ -25,6 +26,7 @@ export function DiagonalCutCanvas({
   standardMax,
   zoom,
   offset,
+  showCommentary,
 }: DiagonalCutCanvasProps) {
   const longSide = Math.max(sideA, sideB);
   const shortSide = Math.min(sideA, sideB);
@@ -230,22 +232,24 @@ export function DiagonalCutCanvas({
 
   return (
     <div className="w-full h-full relative">
-      {/* Hide commentary on mobile to reduce overlap */}
-      <div className="hidden lg:block">
-        <SmartCommentary
-          mode="blueprint"
-          isBetter={isImprovement}
-          missingLen={0}
-          currentLongSide={longSide}
-          animationPhase={animationPhase}
-          optimizedMax={optimizedMax}
-          standardMax={standardMax}
-          cutMode="diagonal"
-          resultWidth={resultWidth}
-          resultHeight={resultHeight}
-          improvementPercent={improvementPercent}
-        />
-      </div>
+      {/* Toggleable commentary overlay (hidden on mobile by default) */}
+      {showCommentary && (
+        <div className="hidden lg:block">
+          <SmartCommentary
+            mode="blueprint"
+            isBetter={isImprovement}
+            missingLen={0}
+            currentLongSide={longSide}
+            animationPhase={animationPhase}
+            optimizedMax={optimizedMax}
+            standardMax={standardMax}
+            cutMode="diagonal"
+            resultWidth={resultWidth}
+            resultHeight={resultHeight}
+            improvementPercent={improvementPercent}
+          />
+        </div>
+      )}
       <svg
         viewBox="-10 -10 20 20"
         className="w-full h-full pointer-events-none"
