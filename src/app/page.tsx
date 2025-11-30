@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   BookOpen,
   RotateCcw,
@@ -31,8 +31,18 @@ import dynamic from "next/dynamic";
 
 // Dynamically import Three.js component to avoid SSR issues
 const ThreeDrapeCanvas = dynamic(
-  () => import("@/components/three-drape-canvas").then((mod) => mod.ThreeDrapeCanvas),
-  { ssr: false, loading: () => <div className="w-full h-full bg-[#F5F2EB] flex items-center justify-center text-[#8C8479]">Loading 3D...</div> }
+  () =>
+    import("@/components/three-drape-canvas").then(
+      (mod) => mod.ThreeDrapeCanvas
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full bg-[#F5F2EB] flex items-center justify-center text-[#8C8479]">
+        Loading 3D...
+      </div>
+    ),
+  }
 );
 
 type ViewMode = "blueprint" | "reality";
@@ -51,7 +61,7 @@ export default function GeometryGuide() {
   const [tcB, setTcB] = useState(1);
   const [tcPlaying, setTcPlaying] = useState(false);
   const [animationComplete, setAnimationComplete] = useState(false);
-  const [diagonalShift, setDiagonalShift] = useState(0.5); // 0-1: shift along L edge
+  const [diagonalShift, setDiagonalShift] = useState(0); // -0.9 to 0.1: shift along L edge
 
   // Table State
   const [tableDiam, setTableDiam] = useState(1.5);
@@ -60,111 +70,77 @@ export default function GeometryGuide() {
   const [showEducation, setShowEducation] = useState(false);
   const [showMathPanel, setShowMathPanel] = useState(false); // Collapsed by default on mobile
   const [showMathPanelDesktop, setShowMathPanelDesktop] = useState(true);
-  const [showCommentary, setShowCommentary] = useState(true);
+  const [showCommentary, setShowCommentary] = useState(false);
 
   // Calculations
   const tLong = Math.max(tcA, tcB);
   const tShort = Math.min(tcA, tcB);
   const tStandardMax = Math.max(0, tShort);
-  
-  // Calculate inscribed circle for a given shift along the L edge
+
+  // Calculate inscribed circle for a given shift along the shared seam
   const calcDiagonalCircle = (L: number, W: number, shiftFraction: number) => {
-    // shiftFraction: 0 to 1, represents sliding along the L edge
-    // At 0: triangles aligned at top
-    // At 1: triangles aligned at bottom
-    // This creates parallelograms with different geometries
-    
-    const shift = shiftFraction * L; // Actual shift distance along L
-    
-    // The parallelogram vertices after shift:
-    // When we slide T2 along the L edge by amount 'shift':
-    // - T1 stays: (0,0), (L,0), (0,W)
-    // - T2 moves along L edge (which is vertical after rotation)
-    // - T2 new position involves both x and y offset
-    
-    // Shift direction: along L edge means along (0,0) to (L,0) vector
-    // But in the parallelogram, L is vertical, so shift is vertical
-    // Horizontal offset = shift
-    
-    // Parallelogram after horizontal shift 's':
-    // T1: (0,0), (L,0), (0,W)
-    // T2: (s, -W), (L+s, -W), (L+s, 0)
-    // The overlap/join is at edge from (L,0) to... hmm
-    
-    // Actually, sliding ALONG the L edge means:
-    // If L edge is from (0,0) to (L,0)
-    // Sliding by s means T2's corner moves from (0,0) to (s,0)
-    // So T2 becomes: (s, -W), (L+s, -W), (L+s, 0)? No, that's not touching.
-    
-    // Let me think differently:
-    // We join T2's L edge to T1's L edge
-    // T1 L edge: (0,0) to (L,0)
-    // T2 L edge: (0,W) to (L,W) originally
-    // When joined and slid by s along the edge:
-    // T2's (0,W) point aligns with (s,0) on T1's edge
-    // T2's (L,W) point aligns with (s+L,0)? No, edge is only L long
-    
-    // OK, sliding along means: the edge stays aligned, but offset by s
-    // Original join: (0,W) touches (0,0), (L,W) touches (L,0)
-    // Shifted join: (0,W) touches (s,0), but then...
-    
-    // I think the geometry is:
-    // Parallelogram width varies as we slide
-    // Height = 2W (constant)
-    // Width at offset s: changes based on angle
-    
-    // Simplified approach:
-    // Horizontal distance between vertical edges: L - |s - L/2| * factor
-    // Diagonal distance: function of s
-    
-    // For now, use a simple model:
-    // At s=0 or s=L: narrow parallelogram
-    // At s=L/2: widest parallelogram
-    // Model as: width = L - 2*|s - L/2|
-    
-    const distFromCenter = Math.abs(shift - L / 2);
-    const horizontalDist = L - 2 * distFromCenter;
-    
+    // shiftFraction: -1 to 1, represents sliding T2 along the L edge relative to T1.
+    // 0 = aligned (standard parallelogram L x 2W)
+    // Negative = T2 slides "left" (widening diagonal gap, narrowing horizontal width)
+    // Positive = T2 slides "right" (narrowing diagonal gap, increasing horizontal width... wait, narrowing both?)
+
+    // Actual shift in meters
+    const s = shiftFraction * L;
     const diagLen = Math.sqrt(L * L + W * W);
-    const diagonalDist = (W * L) / diagLen;
-    
-    return Math.min(horizontalDist, diagonalDist);
+
+    // 1. Horizontal width (distance between vertical sides)
+    // T1 vertical side at x=0. T2 vertical side at x=L+s.
+    // Width = L + s. (Must be > 0).
+    const horizontalWidth = Math.max(0, L + s);
+
+    // 2. Diagonal spacing (distance between parallel hypotenuses)
+    // Formula: W * |L - s| / D
+    // Note: As s goes negative, |L-s| increases, so spacing increases.
+    const diagonalSpacing = (W * Math.abs(L - s)) / diagLen;
+
+    return Math.max(0, Math.min(horizontalWidth, diagonalSpacing));
   };
-  
+
   // Find optimal shift
-  const findOptimalDiagonalShift = (L: number, W: number) => {
-    const numSamples = 40;
+  const findOptimalDiagonalShift = useCallback((L: number, W: number) => {
+    const numSamples = 100;
     let maxDiameter = 0;
-    let optimalShiftFraction = 0.5;
-    
+    let optimalShiftFraction = 0;
+
+    // Search from -0.9 (almost fully disjoint) to 0.1 (slightly overlapping other way)
+    // Most gain is in negative shift.
     for (let i = 0; i <= numSamples; i++) {
-      const shiftFraction = i / numSamples;
+      const shiftFraction = -0.9 + (i / numSamples) * 1.0; // Range -0.9 to 0.1
       const diameter = calcDiagonalCircle(L, W, shiftFraction);
-      
+
       if (diameter > maxDiameter) {
         maxDiameter = diameter;
         optimalShiftFraction = shiftFraction;
       }
     }
-    
+
     return { diameter: maxDiameter, optimalShift: optimalShiftFraction };
-  };
-  
+  }, []);
+
+  // Calculate optimal shift for diagonal mode (memoized)
+  const diagonalOptimization = useMemo(() => {
+    if (cutMode !== "diagonal") return { optimalShift: 0, maxDiameter: 0 };
+    return findOptimalDiagonalShift(tLong, tShort);
+  }, [cutMode, tLong, tShort, findOptimalDiagonalShift]);
+
+  const optimalShiftFraction = diagonalOptimization.optimalShift;
+
   // Calculate optimal max based on cut mode
   let tOptMax = tStandardMax;
-  let optimalShiftFraction = 0.5;
-  
+
   if (cutMode === "straight") {
     const tOptRaw = Math.min(tLong / 2, tShort * 2);
     tOptMax = Math.max(0, tOptRaw);
   } else {
-    // Diagonal mode with discrete search for optimal shift
-    const result = findOptimalDiagonalShift(tLong, tShort);
-    optimalShiftFraction = result.optimalShift;
     // Use the current user-selected shift or optimal
     tOptMax = calcDiagonalCircle(tLong, tShort, diagonalShift);
   }
-  
+
   const tBetter = tOptMax - tStandardMax > 0.01;
 
   // Show educational overlay on first visit
@@ -178,8 +154,11 @@ export default function GeometryGuide() {
 
   // Reset view when switching modes
   useEffect(() => {
-    setOffset({ x: 0, y: 0 });
-    setZoom(viewMode === "blueprint" ? 2.5 : 1.2);
+    const frame = requestAnimationFrame(() => {
+      setOffset({ x: 0, y: 0 });
+      setZoom(viewMode === "blueprint" ? 2.5 : 1.2);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [viewMode]);
 
   // Mouse/Touch Handling
@@ -205,12 +184,23 @@ export default function GeometryGuide() {
   const handleAnimationComplete = useCallback(() => {
     setTcPlaying(false);
     setAnimationComplete(true);
-  }, []);
+    // Update diagonal shift slider to optimal value after animation
+    if (cutMode === "diagonal") {
+      setDiagonalShift(optimalShiftFraction);
+    }
+  }, [cutMode, optimalShiftFraction]);
 
   // Reset animation state when dimensions change
   useEffect(() => {
-    setAnimationComplete(false);
-    setTcPlaying(false);
+    const frame = requestAnimationFrame(() => {
+      setAnimationComplete(false);
+      setTcPlaying(false);
+      // Reset diagonal shift to 0 when switching to diagonal mode
+      if (cutMode === "diagonal") {
+        setDiagonalShift(0);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [tcA, tcB, cutMode]);
 
   const handleZoomIn = () => setZoom((z) => Math.min(5, z + 0.2));
@@ -231,9 +221,12 @@ export default function GeometryGuide() {
         isBetter={tBetter}
         animationComplete={animationComplete}
       />
-      
+
       {/* Educational Overlay */}
-      <EducationalOverlay isOpen={showEducation} onClose={() => setShowEducation(false)} />
+      <EducationalOverlay
+        isOpen={showEducation}
+        onClose={() => setShowEducation(false)}
+      />
 
       {/* HEADER */}
       <header className="h-14 sm:h-16 shrink-0 flex items-center justify-between px-3 sm:px-4 md:px-6 bg-white border-b border-[#E8E4DC] z-30 shadow-sm">
@@ -298,8 +291,12 @@ export default function GeometryGuide() {
         onMouseMove={(e) => handleMove(e.clientX, e.clientY)}
         onMouseUp={handleEnd}
         onMouseLeave={handleEnd}
-        onTouchStart={(e) => handleStart(e.touches[0].clientX, e.touches[0].clientY)}
-        onTouchMove={(e) => handleMove(e.touches[0].clientX, e.touches[0].clientY)}
+        onTouchStart={(e) =>
+          handleStart(e.touches[0].clientX, e.touches[0].clientY)
+        }
+        onTouchMove={(e) =>
+          handleMove(e.touches[0].clientX, e.touches[0].clientY)
+        }
         onTouchEnd={handleEnd}
       >
         {/* Cut Mode Toggle (Only in Blueprint mode) */}
@@ -308,8 +305,8 @@ export default function GeometryGuide() {
             <button
               onClick={() => setCutMode("straight")}
               className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-colors ${
-                cutMode === "straight" 
-                  ? "bg-[#3D342B] text-white" 
+                cutMode === "straight"
+                  ? "bg-[#3D342B] text-white"
                   : "text-[#8C8479] hover:bg-[#F5F2EB]"
               }`}
             >
@@ -318,8 +315,8 @@ export default function GeometryGuide() {
             <button
               onClick={() => setCutMode("diagonal")}
               className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors ${
-                cutMode === "diagonal" 
-                  ? "bg-[#3D342B] text-white" 
+                cutMode === "diagonal"
+                  ? "bg-[#3D342B] text-white"
                   : "text-[#8C8479] hover:bg-[#F5F2EB]"
               }`}
             >
@@ -374,7 +371,11 @@ export default function GeometryGuide() {
             >
               <Calculator size={14} />
               Math
-              {showMathPanelDesktop ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              {showMathPanelDesktop ? (
+                <ChevronUp size={14} />
+              ) : (
+                <ChevronDown size={14} />
+              )}
             </button>
           </div>
           {showMathPanelDesktop && (
@@ -447,10 +448,15 @@ export default function GeometryGuide() {
                       <div className="flex items-center gap-2 text-xs">
                         {tBetter ? (
                           <>
-                            <CheckCircle2 size={14} className="text-[#15803d] shrink-0" />
+                            <CheckCircle2
+                              size={14}
+                              className="text-[#15803d] shrink-0"
+                            />
                             <div className="flex-1">
                               <span className="font-bold text-[#15803d]">
-                                {cutMode === "straight" ? "Optimization Success!" : "Limited Gain"}
+                                {cutMode === "straight"
+                                  ? "Optimization Success!"
+                                  : "Limited Gain"}
                               </span>
                               <span className="text-[#8C8479] ml-1">
                                 Ø {tOptMax.toFixed(2)}m
@@ -459,9 +465,14 @@ export default function GeometryGuide() {
                           </>
                         ) : (
                           <>
-                            <AlertTriangle size={14} className="text-[#B45309] shrink-0" />
+                            <AlertTriangle
+                              size={14}
+                              className="text-[#B45309] shrink-0"
+                            />
                             <div className="flex-1">
-                              <span className="font-bold text-[#B45309]">No Improvement</span>
+                              <span className="font-bold text-[#B45309]">
+                                No Improvement
+                              </span>
                               <span className="text-[#8C8479] ml-1">
                                 Ø {tOptMax.toFixed(2)}m
                               </span>
@@ -471,7 +482,7 @@ export default function GeometryGuide() {
                       </div>
                     </div>
                   )}
-                  
+
                   <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
                     <div className="flex-1">
                       <label className="text-[10px] font-bold text-[#8C8479] uppercase tracking-wider block mb-2">
@@ -508,24 +519,27 @@ export default function GeometryGuide() {
                       </div>
                     </div>
                   </div>
-                  
+
                   {/* Diagonal Shift Slider - Only in Diagonal Mode */}
                   {cutMode === "diagonal" && viewMode === "blueprint" && (
                     <div className="bg-white rounded-xl p-4 border border-[#E8E4DC]">
                       <label className="text-[10px] font-bold text-[#8C8479] uppercase tracking-wider block mb-2">
                         Parallelogram Shift
                         <span className="ml-2 text-[#15803d] normal-case">
-                          {(diagonalShift * 100).toFixed(0)}% 
-                          {Math.abs(diagonalShift - optimalShiftFraction) < 0.05 && " ✓ Optimal"}
+                          {(diagonalShift * 100).toFixed(0)}%
+                          {Math.abs(diagonalShift - optimalShiftFraction) <
+                            0.05 && " ✓ Optimal"}
                         </span>
                       </label>
                       <div className="flex items-center gap-4">
                         <Slider
-                          min={0}
-                          max={1}
+                          min={-0.9}
+                          max={0.1}
                           step={0.01}
                           value={diagonalShift}
-                          onChange={(e) => setDiagonalShift(parseFloat(e.target.value))}
+                          onChange={(e) =>
+                            setDiagonalShift(parseFloat(e.target.value))
+                          }
                         />
                         <span className="font-mono text-sm text-[#3D342B] w-16 text-center bg-[#F5F2EB] px-2 py-1 rounded-lg border border-[#E8E4DC]">
                           {(diagonalShift * 100).toFixed(0)}%
@@ -540,7 +554,7 @@ export default function GeometryGuide() {
                       </div>
                     </div>
                   )}
-                  
+
                   <button
                     onClick={() => {
                       if (animationComplete) {
@@ -578,7 +592,9 @@ export default function GeometryGuide() {
                           max={Math.max(0.5, tOptMax + 0.5)}
                           step={0.1}
                           value={tableDiam}
-                          onChange={(e) => setTableDiam(parseFloat(e.target.value))}
+                          onChange={(e) =>
+                            setTableDiam(parseFloat(e.target.value))
+                          }
                         />
                         <span className="font-mono font-bold text-[#3D342B] w-14 text-right bg-white px-2 py-1 rounded-lg border border-[#E8E4DC]">
                           {tableDiam.toFixed(1)}m
@@ -607,7 +623,11 @@ export default function GeometryGuide() {
               >
                 <Calculator size={16} />
                 {showMathPanel ? "Hide" : "Show"} Math Details
-                {showMathPanel ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {showMathPanel ? (
+                  <ChevronUp size={14} />
+                ) : (
+                  <ChevronDown size={14} />
+                )}
               </button>
               {showMathPanel && (
                 <div className="mt-4 animate-fade-in">

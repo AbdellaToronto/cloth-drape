@@ -40,7 +40,7 @@ export function DiagonalCutCanvas({
   const piece2Ref = useRef<SVGGElement>(null);
   const progressRef = useRef(0);
   const animationRef = useRef<number | null>(null);
-  const currentShiftRef = useRef(shift); // Track animated shift value
+  const currentShiftRef = useRef(0); // Track animated shift value
 
   const [animationPhase, setAnimationPhase] = useState<
     "idle" | "joining" | "showingCircle" | "optimizing" | "complete"
@@ -83,32 +83,70 @@ export function DiagonalCutCanvas({
   // Calculate inscribed circle diameter for current shift
   const calculateCircleDiameter = useCallback(
     (shiftFraction: number) => {
+      // Logic matches calcDiagonalCircle in page.tsx
       const shiftDist = shiftFraction * longSide;
+      const horizontalWidth = Math.max(0, longSide + shiftDist);
 
-      // Parallelogram dimensions after shift
-      // At shift=0: narrow at one end
-      // At shift=0.5: widest
-      // At shift=1: narrow at other end
-      const distFromCenter = Math.abs(shiftDist - longSide / 2);
-      const horizontalDist = longSide - 2 * distFromCenter;
-
-      // Diagonal distance (between sloped sides)
       const diagLen = Math.sqrt(longSide * longSide + shortSide * shortSide);
-      const diagonalDist = (shortSide * longSide) / diagLen;
+      // Negative shift increases this distance
+      const diagonalSpacing =
+        (shortSide * Math.abs(longSide - shiftDist)) / diagLen;
 
-      return Math.min(horizontalDist, diagonalDist);
+      return Math.max(0, Math.min(horizontalWidth, diagonalSpacing));
     },
     [longSide, shortSide]
   );
 
+  // Helper to calculate center based on shift
+  const calculateCircleCenter = useCallback(
+    (shiftVal: number) => {
+      const currentS = shiftVal * longSide;
+      const cx = (longSide + currentS) / 2;
+      const slope = -shortSide / longSide;
+      const intercept = shortSide / 2 + (shortSide * currentS) / (2 * longSide);
+      const cy = slope * cx + intercept;
+      return { cx, cy };
+    },
+    [longSide, shortSide]
+  );
+
+  const [circleCenter, setCircleCenter] = useState(() =>
+    calculateCircleCenter(0)
+  );
+
+  useEffect(() => {
+    setAnimatedCircleDiameter(calculateCircleDiameter(currentShiftRef.current));
+    setCircleCenter(calculateCircleCenter(currentShiftRef.current));
+  }, [calculateCircleDiameter, calculateCircleCenter]);
+
+  useEffect(() => {
+    if (isPlaying) return;
+    const frame = requestAnimationFrame(() => {
+      currentShiftRef.current = shift;
+      applyTransform(100, shift);
+      setAnimatedCircleDiameter(calculateCircleDiameter(shift));
+      setCircleCenter(calculateCircleCenter(shift));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [
+    shift,
+    isPlaying,
+    applyTransform,
+    calculateCircleDiameter,
+    calculateCircleCenter,
+  ]);
+
   // Reset - always start at shift=0 (original position)
   useEffect(() => {
-    progressRef.current = 0;
-    currentShiftRef.current = 0;
-    applyTransform(0, 0); // Start with no shift, triangles in original position
-    const frame = requestAnimationFrame(() => setAnimationPhase("idle"));
+    const frame = requestAnimationFrame(() => {
+      progressRef.current = 0;
+      currentShiftRef.current = 0;
+      applyTransform(0, 0); // Start with no shift, triangles in original position
+      setCircleCenter(calculateCircleCenter(0)); // Reset circle center
+      setAnimationPhase("idle");
+    });
     return () => cancelAnimationFrame(frame);
-  }, [sideA, sideB, applyTransform]);
+  }, [sideA, sideB, applyTransform, calculateCircleCenter]);
 
   // Multi-stage animation loop
   useEffect(() => {
@@ -145,6 +183,7 @@ export function DiagonalCutCanvas({
           requestAnimationFrame(() => {
             setAnimationPhase("showingCircle");
             setAnimatedCircleDiameter(initialDiameter);
+            setCircleCenter(calculateCircleCenter(0));
           });
         }
       } else if (currentStage === "showingCircle") {
@@ -173,6 +212,7 @@ export function DiagonalCutCanvas({
         // Update circle size based on current shift
         const currentDiameter = calculateCircleDiameter(currentShiftValue);
         setAnimatedCircleDiameter(currentDiameter);
+        setCircleCenter(calculateCircleCenter(currentShiftValue));
 
         if (stageProgress >= 100) {
           // Animation complete
@@ -181,6 +221,7 @@ export function DiagonalCutCanvas({
           requestAnimationFrame(() => {
             setAnimationPhase("complete");
             setAnimatedCircleDiameter(finalDiameter);
+            setCircleCenter(calculateCircleCenter(optimalShift));
             onAnimationComplete();
           });
           return;
@@ -200,6 +241,7 @@ export function DiagonalCutCanvas({
     onAnimationComplete,
     optimalShift,
     calculateCircleDiameter,
+    calculateCircleCenter,
     easeInOutCubic,
   ]);
 
@@ -380,8 +422,8 @@ export function DiagonalCutCanvas({
             {showResult && (
               <g className="animate-scale-in">
                 <circle
-                  cx={longSide / 2}
-                  cy={0}
+                  cx={circleCenter.cx}
+                  cy={circleCenter.cy}
                   r={animatedCircleDiameter / 2}
                   fill={isImprovement ? "#2E7D32" : "#B45309"}
                   fillOpacity={0.12}
@@ -390,8 +432,8 @@ export function DiagonalCutCanvas({
                 />
 
                 <text
-                  x={longSide / 2}
-                  y={animatedCircleDiameter / 2 + 0.35}
+                  x={circleCenter.cx}
+                  y={circleCenter.cy + animatedCircleDiameter / 2 + 0.35}
                   fontSize={Math.max(0.5 / zoom, 0.2)}
                   fill={isImprovement ? "#2E7D32" : "#B45309"}
                   textAnchor="middle"
