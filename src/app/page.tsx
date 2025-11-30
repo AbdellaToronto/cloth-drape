@@ -221,7 +221,7 @@ export default function GeometryGuide() {
       >
         {/* Cut Mode Toggle (Only in Blueprint mode) */}
         {viewMode === "blueprint" && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-white/95 backdrop-blur-sm shadow-md border border-[#E8E4DC] rounded-lg p-1 flex gap-1">
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-white/95 backdrop-blur-sm shadow-md border border-[#E8E4DC] rounded-lg p-1 flex gap-1 pointer-events-auto">
             <button
               onClick={() => setCutMode("straight")}
               className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-colors ${
@@ -246,7 +246,7 @@ export default function GeometryGuide() {
         )}
 
         {/* Left Side: Zoom Controls */}
-        <div className="absolute top-4 left-4 z-20 flex flex-col gap-1.5 bg-white/95 backdrop-blur-sm shadow-lg border border-[#E8E4DC] rounded-xl p-2">
+        <div className="absolute top-4 left-4 z-20 flex flex-col gap-1.5 bg-white/95 backdrop-blur-sm shadow-lg border border-[#E8E4DC] rounded-xl p-2 pointer-events-auto">
           <button
             onClick={handleZoomIn}
             className="p-2 hover:bg-[#F5F2EB] rounded-lg text-[#8C8479] hover:text-[#3D342B] transition-colors"
@@ -283,7 +283,7 @@ export default function GeometryGuide() {
         </div>
 
         {/* Right Side: Math Panel (Desktop) */}
-        <div className="absolute top-4 right-4 z-20 hidden lg:block w-72">
+        <div className="absolute top-4 right-4 z-20 hidden lg:block w-72 pointer-events-auto">
           <div className="mb-2 flex justify-end">
             <button
               onClick={() => setShowMathPanelDesktop(!showMathPanelDesktop)}
@@ -308,7 +308,7 @@ export default function GeometryGuide() {
         </div>
 
         {/* Quick Tips (Bottom Left) */}
-        <div className="absolute bottom-4 left-4 z-20 max-w-xs">
+        <div className="absolute bottom-4 left-4 z-20 max-w-xs pointer-events-auto">
           <QuickTips sideA={tcA} sideB={tcB} />
         </div>
 
