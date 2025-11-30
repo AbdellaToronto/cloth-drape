@@ -68,11 +68,14 @@ export default function GeometryGuide() {
     const tOptRaw = Math.min(tLong / 2, tShort * 2);
     tOptMax = Math.max(0, tOptRaw);
   } else {
-    // Diagonal mode (Isosceles Triangle)
-    // Max Incircle of Isosceles Triangle (Base 2W, Height L)
-    // d = 2LW / (W + sqrt(L^2 + W^2))
+    // Diagonal mode (Parallelogram from sliding triangles)
+    // The parallelogram has:
+    // - Vertical sides of length W, distance L apart
+    // - Diagonal sides of length sqrt(L²+W²), distance (W*L)/sqrt(L²+W²) apart
+    // Max inscribed circle diameter = min of these distances
     const diagLen = Math.sqrt(tLong * tLong + tShort * tShort);
-    tOptMax = (2 * tLong * tShort) / (tShort + diagLen);
+    const distBetweenDiagonals = (tShort * tLong) / diagLen;
+    tOptMax = Math.min(tLong, distBetweenDiagonals);
   }
   
   const tBetter = tOptMax - tStandardMax > 0.01;
