@@ -213,9 +213,14 @@ export function SmartCommentary({
             </div>
           </div>
           {!isBetter && (
-            <p className="text-[11px] text-[#8C8479] leading-snug">
-              The parallelogram&apos;s diagonal sides limit the inscribed circle. Straight cut usually wins!
-            </p>
+            <>
+              <p className="text-[11px] text-[#8C8479] leading-snug">
+                The parallelogram&apos;s diagonal sides limit the inscribed circle.
+              </p>
+              <p className="text-[10px] font-mono bg-[#F5F2EB] px-2 py-1 rounded mt-1">
+                Formula: d = min(L, LW/√(L²+W²))
+              </p>
+            </>
           )}
         </div>
       );
@@ -230,7 +235,10 @@ export function SmartCommentary({
             Diagonal Cut Ready
           </p>
           <p className="mt-1 text-[#8C8479] text-xs">
-            Diagonal cuts create a parallelogram when pieces slide together. Circle size is limited by diagonal sides.
+            Parallelogram formed by sliding triangles. Inscribed circle diameter:
+          </p>
+          <p className="mt-1 text-xs font-mono bg-[#F5F2EB] px-2 py-1 rounded">
+            d = min(L, LW/√(L²+W²))
           </p>
           <p className="mt-1 text-xs text-[#B45309] italic">Usually smaller than straight cut!</p>
         </div>
@@ -239,7 +247,7 @@ export function SmartCommentary({
   };
 
   return (
-    <div className="absolute top-4 right-4 pointer-events-none flex flex-col gap-2 items-end z-10 max-w-[240px]">
+    <div className="absolute top-20 right-4 pointer-events-none flex flex-col gap-2 items-end z-10 max-w-[240px]">
       <div className="bg-white/95 backdrop-blur-sm shadow-lg border border-[#E8E4DC] p-4 rounded-2xl animate-slide-in-right">
         <div className="flex items-center gap-2 mb-3 text-[#8C8479] text-[10px] font-bold uppercase tracking-widest">
           <Info size={12} className="text-[#C2410C]" />

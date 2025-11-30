@@ -146,10 +146,9 @@ export function StraightCutCanvas({
 
   return (
     <div className="w-full h-full relative">
-      {/* Toggleable commentary overlay (hidden on mobile by default) */}
+      {/* Toggleable commentary overlay */}
       {showCommentary && (
-        <div className="hidden lg:block">
-          <SmartCommentary
+        <SmartCommentary
             mode="blueprint"
             isBetter={isBetter}
             missingLen={Math.max(0, missingLen)}
@@ -162,7 +161,6 @@ export function StraightCutCanvas({
             resultHeight={resultHeight}
             improvementPercent={improvementPercent}
           />
-        </div>
       )}
       <svg
         viewBox="-10 -10 20 20"

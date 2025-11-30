@@ -232,23 +232,21 @@ export function DiagonalCutCanvas({
 
   return (
     <div className="w-full h-full relative">
-      {/* Toggleable commentary overlay (hidden on mobile by default) */}
+      {/* Toggleable commentary overlay */}
       {showCommentary && (
-        <div className="hidden lg:block">
-          <SmartCommentary
-            mode="blueprint"
-            isBetter={isImprovement}
-            missingLen={0}
-            currentLongSide={longSide}
-            animationPhase={animationPhase}
-            optimizedMax={optimizedMax}
-            standardMax={standardMax}
-            cutMode="diagonal"
-            resultWidth={resultWidth}
-            resultHeight={resultHeight}
-            improvementPercent={improvementPercent}
-          />
-        </div>
+        <SmartCommentary
+          mode="blueprint"
+          isBetter={isImprovement}
+          missingLen={0}
+          currentLongSide={longSide}
+          animationPhase={animationPhase}
+          optimizedMax={optimizedMax}
+          standardMax={standardMax}
+          cutMode="diagonal"
+          resultWidth={resultWidth}
+          resultHeight={resultHeight}
+          improvementPercent={improvementPercent}
+        />
       )}
       <svg
         viewBox="-10 -10 20 20"

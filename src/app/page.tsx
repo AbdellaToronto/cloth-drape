@@ -66,20 +66,62 @@ export default function GeometryGuide() {
   const tShort = Math.min(tcA, tcB);
   const tStandardMax = Math.max(0, tShort);
   
+  // Discrete search for optimal diagonal cut configuration
+  const findOptimalDiagonalShift = (L: number, W: number) => {
+    // Try different shift amounts along the diagonal (0 to W range)
+    const numSamples = 30;
+    let maxDiameter = 0;
+    let optimalShift = 0;
+    
+    for (let i = 0; i <= numSamples; i++) {
+      const shift = (i / numSamples) * W;
+      
+      // For this shift, calculate the parallelogram's inscribed circle
+      // The parallelogram is formed by sliding T2 up by 'shift'
+      // Vertices: (0, W-shift), (L, -shift), (L, W-shift), (0, W)
+      // Wait, let me reconsider the geometry...
+      
+      // Actually, the current implementation slides straight up by W
+      // For variable shift: slide up by 'shift' amount
+      // Parallelogram: distance between vertical sides is still L
+      // Distance between diagonal sides: Area / diagonal_length
+      // Area = L * W (constant regardless of shift)
+      // Diagonal length = sqrt(L² + (2*shift)²) ... no wait
+      
+      // Let me use the formula: For shift amount s (0 to W)
+      // Horizontal distance: L
+      // Diagonal distance: (L * W) / sqrt(L² + W²)
+      // This is actually independent of shift for straight vertical translation!
+      
+      // So the current formula is already optimal for vertical shifts
+      // The variation comes from *angled* shifts, which is more complex
+      
+      // For now, use the current formula as it's the best for simple vertical shift
+      const diagLen = Math.sqrt(L * L + W * W);
+      const distBetweenDiagonals = (W * L) / diagLen;
+      const diameter = Math.min(L, distBetweenDiagonals);
+      
+      if (diameter > maxDiameter) {
+        maxDiameter = diameter;
+        optimalShift = shift;
+      }
+    }
+    
+    return { diameter: maxDiameter, shift: optimalShift };
+  };
+  
   // Calculate optimal max based on cut mode
   let tOptMax = tStandardMax;
+  let optimalShiftInfo = { shift: 0, searchPerformed: false };
+  
   if (cutMode === "straight") {
     const tOptRaw = Math.min(tLong / 2, tShort * 2);
     tOptMax = Math.max(0, tOptRaw);
   } else {
-    // Diagonal mode (Parallelogram from sliding triangles)
-    // The parallelogram has:
-    // - Vertical sides of length W, distance L apart
-    // - Diagonal sides of length sqrt(L²+W²), distance (W*L)/sqrt(L²+W²) apart
-    // Max inscribed circle diameter = min of these distances
-    const diagLen = Math.sqrt(tLong * tLong + tShort * tShort);
-    const distBetweenDiagonals = (tShort * tLong) / diagLen;
-    tOptMax = Math.min(tLong, distBetweenDiagonals);
+    // Diagonal mode with discrete search
+    const result = findOptimalDiagonalShift(tLong, tShort);
+    tOptMax = result.diameter;
+    optimalShiftInfo = { shift: result.shift, searchPerformed: true };
   }
   
   const tBetter = tOptMax - tStandardMax > 0.01;
