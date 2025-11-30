@@ -34,8 +34,9 @@ export function Dimension({
   const mx = (x1 + x2) / 2 + nx;
   const my = (y1 + y2) / 2 + ny;
 
-  const baseSize = 0.35;
-  const fontSize = baseSize / zoom;
+  // Increased base size for better legibility
+  const baseSize = 0.5;
+  const fontSize = Math.max(baseSize / zoom, 0.15); // Ensure minimum readable size
 
   return (
     <g>

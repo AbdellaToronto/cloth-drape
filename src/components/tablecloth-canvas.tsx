@@ -308,12 +308,12 @@ export function TableclothCanvas({
                   x={longSide / 4}
                   y={shortSide}
                   dy={0.05 / zoom}
-                  fontSize={0.4 / zoom}
+                  fontSize={Math.max(0.5 / zoom, 0.2)}
                   fill={resultColor}
                   textAnchor="middle"
                   fontWeight="bold"
                   stroke="#F7F5F0"
-                  strokeWidth={0.01 / zoom}
+                  strokeWidth={0.02 / zoom}
                   paintOrder="stroke"
                 >
                   Ø {optimizedMax.toFixed(2)}m
@@ -322,11 +322,14 @@ export function TableclothCanvas({
                 {!isBetter && (
                   <text
                     x={longSide / 4}
-                    y={shortSide + optimizedMax / 2 + 0.3}
-                    fontSize={0.25 / zoom}
+                    y={shortSide + optimizedMax / 2 + 0.4}
+                    fontSize={Math.max(0.35 / zoom, 0.15)}
                     fill="#B45309"
                     textAnchor="middle"
                     fontWeight="bold"
+                    stroke="#F7F5F0"
+                    strokeWidth={0.01 / zoom}
+                    paintOrder="stroke"
                   >
                     Same as original!
                   </text>

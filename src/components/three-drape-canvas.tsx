@@ -149,6 +149,7 @@ export function ThreeDrapeCanvas({
     if (!sceneRef.current) return;
     const { table, legs, cloth, cap, camera } = sceneRef.current;
     const tRad = tableDiameter / 2;
+    const cRad = clothDiameter / 2;
 
     // Update Table Scale
     table.scale.set(tRad, 1, tRad);
@@ -165,47 +166,55 @@ export function ThreeDrapeCanvas({
     camera.position.set(0, dist * 0.6, dist);
     camera.lookAt(0, -0.3, 0);
 
-    // Update cap
-    cap.scale.set(tRad, tRad, 1);
+    // Always show the cloth cap (top circle) sized to the CLOTH diameter
+    // This way even when cloth is smaller than table, we see it centered on top
+    cap.scale.set(cRad, cRad, 1);
+    cap.position.y = 0.055;
+    cap.visible = true;
 
-    // Drape Geometry
-    const drop = Math.max(0.01, overhang);
-    const skirtRadTop = tRad;
-    const skirtRadBot = tRad + drop * 0.2;
+    // Drape skirt - only show when cloth is larger than table
+    if (overhang > 0) {
+      const drop = overhang;
+      const skirtRadTop = tRad;
+      const skirtRadBot = tRad + drop * 0.2;
 
-    cloth.geometry.dispose();
-    const geo = new THREE.CylinderGeometry(
-      skirtRadTop,
-      skirtRadBot,
-      drop,
-      128,
-      4,
-      true
-    );
+      cloth.geometry.dispose();
+      const geo = new THREE.CylinderGeometry(
+        skirtRadTop,
+        skirtRadBot,
+        drop,
+        128,
+        4,
+        true
+      );
 
-    // Vertex displacement for realistic folds
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
+      // Vertex displacement for realistic folds
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
 
-      const yNorm = 0.5 - y / drop;
-      if (yNorm > 0) {
-        const angle = Math.atan2(z, x);
-        const freq = 12;
-        const amp = 0.05 * yNorm * Math.min(1, drop);
-        const currentR = Math.sqrt(x * x + z * z);
-        const r = currentR + Math.sin(angle * freq) * amp;
-        pos.setX(i, (x / currentR) * r);
-        pos.setZ(i, (z / currentR) * r);
+        const yNorm = 0.5 - y / drop;
+        if (yNorm > 0) {
+          const angle = Math.atan2(z, x);
+          const freq = 12;
+          const amp = 0.05 * yNorm * Math.min(1, drop);
+          const currentR = Math.sqrt(x * x + z * z);
+          const r = currentR + Math.sin(angle * freq) * amp;
+          pos.setX(i, (x / currentR) * r);
+          pos.setZ(i, (z / currentR) * r);
+        }
       }
+      geo.computeVertexNormals();
+      cloth.geometry = geo;
+      cloth.position.y = -drop / 2;
+      cloth.visible = true;
+    } else {
+      // No drape - cloth is smaller than or equal to table
+      cloth.visible = false;
     }
-    geo.computeVertexNormals();
-    cloth.geometry = geo;
-    cloth.position.y = -drop / 2;
-    cloth.visible = overhang > 0;
-  }, [tableDiameter, overhang, zoom]);
+  }, [tableDiameter, clothDiameter, overhang, zoom]);
 
   return (
     <div className="w-full h-full relative">
