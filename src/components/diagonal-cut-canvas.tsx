@@ -326,6 +326,40 @@ export function DiagonalCutCanvas({
             {/* Result Circle - inscribed in the parallelogram formed by the two triangles */}
             {showResult && (
               <g className="animate-scale-in">
+                {/* Side Labels */}
+                {/* Common Diagonal Side */}
+                <Dimension
+                  x1={0}
+                  y1={shortSide}
+                  x2={longSide / 2}
+                  y2={0}
+                  text="D"
+                  offset={0.1}
+                  zoom={zoom}
+                  color="#8C8479"
+                />
+                {/* Triangle 1 Sides */}
+                <Dimension
+                  x1={0}
+                  y1={0}
+                  x2={longSide}
+                  y2={0}
+                  text="L"
+                  offset={-0.15}
+                  zoom={zoom}
+                  color="#8C8479"
+                />
+                <Dimension
+                  x1={0}
+                  y1={0}
+                  x2={0}
+                  y2={shortSide}
+                  text="W"
+                  offset={-0.15}
+                  zoom={zoom}
+                  color="#8C8479"
+                />
+                
                 <circle
                   cx={longSide / 2}
                   cy={0}
