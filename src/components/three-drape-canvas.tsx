@@ -150,6 +150,7 @@ export function ThreeDrapeCanvas({
     const { table, legs, cloth, cap, camera } = sceneRef.current;
     const tRad = tableDiameter / 2;
     const cRad = clothDiameter / 2;
+    const topRadius = Math.min(tRad, cRad);
 
     // Update Table Scale
     table.scale.set(tRad, 1, tRad);
@@ -166,9 +167,8 @@ export function ThreeDrapeCanvas({
     camera.position.set(0, dist * 0.6, dist);
     camera.lookAt(0, -0.3, 0);
 
-    // Always show the cloth cap (top circle) sized to the CLOTH diameter
-    // This way even when cloth is smaller than table, we see it centered on top
-    cap.scale.set(cRad, cRad, 1);
+    // Cloth resting on table top: top radius should match the smaller of table and cloth
+    cap.scale.set(topRadius, topRadius, 1);
     cap.position.y = 0.055;
     cap.visible = true;
 
