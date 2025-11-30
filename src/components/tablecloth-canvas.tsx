@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useEffect, useState, useCallback } from "react";
 import { SvgDefinitions } from "./svg-definitions";
 import { Dimension } from "./dimension";
 import { SmartCommentary } from "./smart-commentary";
@@ -7,7 +8,8 @@ import { SmartCommentary } from "./smart-commentary";
 interface TableclothCanvasProps {
   sideA: number;
   sideB: number;
-  progress: number;
+  isPlaying: boolean;
+  onAnimationComplete: () => void;
   isBetter: boolean;
   optimizedMax: number;
   standardMax: number;
@@ -18,7 +20,8 @@ interface TableclothCanvasProps {
 export function TableclothCanvas({
   sideA,
   sideB,
-  progress,
+  isPlaying,
+  onAnimationComplete,
   isBetter,
   optimizedMax,
   standardMax,
@@ -30,19 +33,105 @@ export function TableclothCanvas({
   const isVertical = sideB > sideA;
   const missingLen = shortSide * 2 - longSide;
 
-  const getPiece2Transform = () => {
-    if (progress <= 0) return `translate(0, 0)`;
-    if (progress <= 20) return `translate(${(progress / 20) * 0.2}, ${(progress / 20) * 0.2})`;
-    if (progress <= 60) {
-      const p = (progress - 20) / 40;
-      const startX = 0.2;
-      const startY = 0.2;
-      const targetX = -longSide / 2;
-      const targetY = shortSide;
-      return `translate(${startX + (targetX - startX) * p}, ${startY + (targetY - startY) * p})`;
-    }
-    return `translate(${-longSide / 2}, ${shortSide})`;
+  // Internal animation state managed via refs for smooth animation
+  const piece2Ref = useRef<SVGGElement>(null);
+  const progressRef = useRef(0);
+  const animationRef = useRef<number | null>(null);
+  
+  // Only use React state for UI elements that need to show/hide
+  const [animationPhase, setAnimationPhase] = useState<"idle" | "animating" | "complete">("idle");
+
+  // Easing function for smooth animation
+  const easeInOutCubic = (t: number): number => {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   };
+
+  // Calculate transform based on progress
+  const calculateTransform = useCallback((progress: number) => {
+    if (progress <= 0) return { x: 0, y: 0 };
+    
+    // Phase 1: Lift (0-15%)
+    if (progress <= 15) {
+      const p = easeInOutCubic(progress / 15);
+      return { x: p * 0.15, y: p * 0.15 };
+    }
+    
+    // Phase 2: Move to target (15-100%)
+    const p = easeInOutCubic((progress - 15) / 85);
+    const startX = 0.15;
+    const startY = 0.15;
+    const targetX = -longSide / 2;
+    const targetY = shortSide;
+    return {
+      x: startX + (targetX - startX) * p,
+      y: startY + (targetY - startY) * p,
+    };
+  }, [longSide, shortSide]);
+
+  // Apply transform directly to DOM (no React re-render)
+  const applyTransform = useCallback((progress: number) => {
+    if (!piece2Ref.current) return;
+    const { x, y } = calculateTransform(progress);
+    piece2Ref.current.setAttribute("transform", `translate(${x}, ${y})`);
+  }, [calculateTransform]);
+
+  // Reset animation when dimensions change
+  useEffect(() => {
+    progressRef.current = 0;
+    setAnimationPhase("idle");
+    applyTransform(0);
+  }, [sideA, sideB, applyTransform]);
+
+  // Animation loop
+  useEffect(() => {
+    if (!isPlaying) {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+        animationRef.current = null;
+      }
+      return;
+    }
+
+    // Starting animation
+    if (progressRef.current >= 100) {
+      progressRef.current = 0;
+    }
+    setAnimationPhase("animating");
+    
+    let lastTime = performance.now();
+    
+    const loop = (currentTime: number) => {
+      const deltaTime = currentTime - lastTime;
+      lastTime = currentTime;
+      
+      // Complete in ~2.5 seconds
+      const increment = (deltaTime / 2500) * 100;
+      progressRef.current = Math.min(100, progressRef.current + increment);
+      
+      // Apply transform directly to DOM
+      applyTransform(progressRef.current);
+      
+      if (progressRef.current >= 100) {
+        setAnimationPhase("complete");
+        onAnimationComplete();
+        return;
+      }
+      
+      animationRef.current = requestAnimationFrame(loop);
+    };
+    
+    animationRef.current = requestAnimationFrame(loop);
+    
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [isPlaying, applyTransform, onAnimationComplete]);
+
+  const showDimensions = animationPhase === "idle";
+  const showCutLine = animationPhase === "animating";
+  const showResult = animationPhase === "complete" && isBetter;
 
   return (
     <div className="w-full h-full relative">
@@ -73,7 +162,7 @@ export function TableclothCanvas({
               filter="url(#shadow)"
             />
             {/* Cut Line */}
-            {progress > 5 && progress < 95 && (
+            {showCutLine && (
               <line
                 x1={longSide / 2}
                 y1={0}
@@ -85,11 +174,8 @@ export function TableclothCanvas({
                 className="animate-pulse"
               />
             )}
-            {/* Fabric Piece 2 */}
-            <g
-              transform={getPiece2Transform()}
-              style={{ transition: progress > 20 ? "transform 0.05s ease-out" : "none" }}
-            >
+            {/* Fabric Piece 2 - transform applied via ref */}
+            <g ref={piece2Ref}>
               <rect
                 x={longSide / 2}
                 y="0"
@@ -102,7 +188,7 @@ export function TableclothCanvas({
               />
             </g>
             {/* Initial Dimensions */}
-            {progress < 10 && (
+            {showDimensions && (
               <>
                 <Dimension
                   x1={0}
@@ -125,12 +211,12 @@ export function TableclothCanvas({
               </>
             )}
             {/* Not Optimizable Visualization */}
-            {!isBetter && (
+            {!isBetter && animationPhase === "idle" && (
               <g>
                 <rect
                   x={longSide}
                   y="0"
-                  width={missingLen}
+                  width={Math.max(0.01, missingLen)}
                   height={shortSide}
                   fill="#B45309"
                   fillOpacity="0.08"
@@ -138,16 +224,18 @@ export function TableclothCanvas({
                   strokeWidth={0.02 / zoom}
                   strokeDasharray={0.1 / zoom}
                 />
-                <Dimension
-                  x1={longSide}
-                  y1={shortSide / 2}
-                  x2={shortSide * 2}
-                  y2={shortSide / 2}
-                  text={`NEED ${missingLen.toFixed(2)}m`}
-                  offset={0}
-                  zoom={zoom}
-                  color="#B45309"
-                />
+                {missingLen > 0.05 && (
+                  <Dimension
+                    x1={longSide}
+                    y1={shortSide / 2}
+                    x2={shortSide * 2}
+                    y2={shortSide / 2}
+                    text={`NEED ${missingLen.toFixed(2)}m`}
+                    offset={0}
+                    zoom={zoom}
+                    color="#B45309"
+                  />
+                )}
                 {/* Standard circle indicator */}
                 <circle
                   cx={longSide / 2}
@@ -162,7 +250,7 @@ export function TableclothCanvas({
               </g>
             )}
             {/* Optimized Result */}
-            {isBetter && progress > 90 && (
+            {showResult && (
               <g className="animate-scale-in">
                 <circle
                   cx={longSide / 4}
@@ -213,4 +301,3 @@ export function TableclothCanvas({
     </div>
   );
 }
-

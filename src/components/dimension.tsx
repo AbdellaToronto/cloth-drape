@@ -24,6 +24,10 @@ export function Dimension({
   const dx = x2 - x1;
   const dy = y2 - y1;
   const len = Math.sqrt(dx * dx + dy * dy);
+  
+  // Guard against division by zero
+  if (len < 0.001) return null;
+  
   const nx = (-dy / len) * offset;
   const ny = (dx / len) * offset;
 
