@@ -131,7 +131,11 @@ export function TableclothCanvas({
 
   const showDimensions = animationPhase === "idle";
   const showCutLine = animationPhase === "animating";
-  const showResult = animationPhase === "complete" && isBetter;
+  const showResult = animationPhase === "complete";
+
+  // Colors based on whether optimization helped
+  const resultColor = isBetter ? "#2E7D32" : "#B45309";
+  const resultBgOpacity = isBetter ? 0.1 : 0.05;
 
   return (
     <div className="w-full h-full relative">
@@ -140,6 +144,9 @@ export function TableclothCanvas({
         isBetter={isBetter}
         missingLen={Math.max(0, missingLen)}
         currentLongSide={longSide}
+        animationPhase={animationPhase}
+        optimizedMax={optimizedMax}
+        standardMax={standardMax}
       />
       <svg
         viewBox="-10 -10 20 20"
@@ -210,7 +217,7 @@ export function TableclothCanvas({
                 />
               </>
             )}
-            {/* Not Optimizable Visualization */}
+            {/* Not Optimizable Warning - shown in idle state */}
             {!isBetter && animationPhase === "idle" && (
               <g>
                 <rect
@@ -249,18 +256,33 @@ export function TableclothCanvas({
                 />
               </g>
             )}
-            {/* Optimized Result */}
+            {/* Result Circle - always show after animation completes */}
             {showResult && (
               <g className="animate-scale-in">
+                {/* The optimized circle */}
                 <circle
                   cx={longSide / 4}
                   cy={shortSide}
                   r={optimizedMax / 2}
-                  fill="#2E7D32"
-                  fillOpacity="0.1"
-                  stroke="#2E7D32"
+                  fill={resultColor}
+                  fillOpacity={resultBgOpacity}
+                  stroke={resultColor}
                   strokeWidth={0.04 / zoom}
                 />
+                {/* If not better, also show the original circle for comparison */}
+                {!isBetter && (
+                  <circle
+                    cx={longSide / 4}
+                    cy={shortSide}
+                    r={standardMax / 2}
+                    fill="none"
+                    stroke="#2E7D32"
+                    strokeWidth={0.02 / zoom}
+                    strokeDasharray={0.08 / zoom}
+                    opacity="0.6"
+                  />
+                )}
+                {/* New dimensions */}
                 <Dimension
                   x1={0}
                   y1={shortSide * 2.1}
@@ -269,6 +291,7 @@ export function TableclothCanvas({
                   text={`New L: ${(longSide / 2).toFixed(2)}m`}
                   offset={0}
                   zoom={zoom}
+                  color={resultColor}
                 />
                 <Dimension
                   x1={-0.5}
@@ -278,13 +301,15 @@ export function TableclothCanvas({
                   text={`New W: ${(shortSide * 2).toFixed(2)}m`}
                   offset={0}
                   zoom={zoom}
+                  color={resultColor}
                 />
+                {/* Circle diameter label */}
                 <text
                   x={longSide / 4}
                   y={shortSide}
                   dy={0.05 / zoom}
                   fontSize={0.4 / zoom}
-                  fill="#2E7D32"
+                  fill={resultColor}
                   textAnchor="middle"
                   fontWeight="bold"
                   stroke="#F7F5F0"
@@ -293,6 +318,19 @@ export function TableclothCanvas({
                 >
                   Ø {optimizedMax.toFixed(2)}m
                 </text>
+                {/* Show "No improvement" label if not better */}
+                {!isBetter && (
+                  <text
+                    x={longSide / 4}
+                    y={shortSide + optimizedMax / 2 + 0.3}
+                    fontSize={0.25 / zoom}
+                    fill="#B45309"
+                    textAnchor="middle"
+                    fontWeight="bold"
+                  >
+                    Same as original!
+                  </text>
+                )}
               </g>
             )}
           </g>
