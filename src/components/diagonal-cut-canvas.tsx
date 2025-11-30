@@ -28,6 +28,7 @@ export function DiagonalCutCanvas({
 }: DiagonalCutCanvasProps) {
   const longSide = Math.max(sideA, sideB);
   const shortSide = Math.min(sideA, sideB);
+  const isVertical = sideB > sideA;
   
   // Internal animation state
   const piece2Ref = useRef<SVGGElement>(null);
