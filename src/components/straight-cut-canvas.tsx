@@ -144,19 +144,22 @@ export function StraightCutCanvas({
 
   return (
     <div className="w-full h-full relative">
-      <SmartCommentary
-        mode="blueprint"
-        isBetter={isBetter}
-        missingLen={Math.max(0, missingLen)}
-        currentLongSide={longSide}
-        animationPhase={animationPhase}
-        optimizedMax={optimizedMax}
-        standardMax={standardMax}
-        cutMode="straight"
-        resultWidth={resultWidth}
-        resultHeight={resultHeight}
-        improvementPercent={improvementPercent}
-      />
+      {/* Hide commentary on mobile to reduce overlap */}
+      <div className="hidden lg:block">
+        <SmartCommentary
+          mode="blueprint"
+          isBetter={isBetter}
+          missingLen={Math.max(0, missingLen)}
+          currentLongSide={longSide}
+          animationPhase={animationPhase}
+          optimizedMax={optimizedMax}
+          standardMax={standardMax}
+          cutMode="straight"
+          resultWidth={resultWidth}
+          resultHeight={resultHeight}
+          improvementPercent={improvementPercent}
+        />
+      </div>
       <svg
         viewBox="-10 -10 20 20"
         className="w-full h-full pointer-events-none"

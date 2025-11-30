@@ -16,6 +16,8 @@ import {
   ChevronDown,
   ChevronUp,
   MoveDiagonal,
+  CheckCircle2,
+  AlertTriangle,
 } from "lucide-react";
 import { StraightCutCanvas } from "@/components/straight-cut-canvas";
 import { DiagonalCutCanvas } from "@/components/diagonal-cut-canvas";
@@ -339,6 +341,37 @@ export default function GeometryGuide() {
             <div className="flex-1 bg-[#F5F2EB] rounded-2xl p-5 border border-[#E8E4DC]">
               {viewMode === "blueprint" ? (
                 <div className="space-y-5">
+                  {/* Compact Result Status - Mobile Only */}
+                  {animationComplete && (
+                    <div className="lg:hidden bg-white rounded-xl p-3 border border-[#E8E4DC]">
+                      <div className="flex items-center gap-2 text-xs">
+                        {tBetter ? (
+                          <>
+                            <CheckCircle2 size={14} className="text-[#15803d] shrink-0" />
+                            <div className="flex-1">
+                              <span className="font-bold text-[#15803d]">
+                                {cutMode === "straight" ? "Optimization Success!" : "Limited Gain"}
+                              </span>
+                              <span className="text-[#8C8479] ml-1">
+                                Ø {tOptMax.toFixed(2)}m
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <AlertTriangle size={14} className="text-[#B45309] shrink-0" />
+                            <div className="flex-1">
+                              <span className="font-bold text-[#B45309]">No Improvement</span>
+                              <span className="text-[#8C8479] ml-1">
+                                Ø {tOptMax.toFixed(2)}m
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  
                   <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
                     <div className="flex-1">
                       <label className="text-[10px] font-bold text-[#8C8479] uppercase tracking-wider block mb-2">
