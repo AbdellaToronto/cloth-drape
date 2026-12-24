@@ -2,7 +2,7 @@
 // stiff in-plane edges, quadratic isometric bending taken from the fabric's own bending stiffness,
 // air drag, friction on the table's rounded rim, the floor, and the cloth against itself.
 // Units: inches, grams, seconds.
-const G = 386.1, AIR = 0.01966;
+const G = 386.1, AIR = 0.01966, PULL = .009; // a hand of limited strength
 export const FABRICS = {
   silk:   { name: 'Silk',   grams: 70,  bend: 3.5,  mu: .22, stretch: 0 },
   cotton: { name: 'Cotton', grams: 150, bend: 24,  mu: .34, stretch: 0 },
@@ -41,14 +41,14 @@ export class Cloth {
     for (let s = 0; s < sub; s++) {
       for (let i = 0; i < N; i += 3) { let vx = v[i] * lin, vy = v[i + 1] * lin + g, vz = v[i + 2] * lin, wx = 0, wy = 0, wz = 0; if (W) { const T = this.time, a = p[i], b = p[i + 2], c = p[i + 1]; const gust = W * (.55 + .45 * Math.sin(T * 1.7 + a * .035 + b * .02)); wx = gust * (.8 + .5 * Math.sin(T * 2.3 + b * .11 + c * .2)); wz = gust * (.35 + .6 * Math.sin(T * 1.9 + a * .13 + 2)); wy = gust * .35 * Math.sin(T * 3.1 + a * .09 + b * .07); }
         const vn = (vx - wx) * nor[i] + (vy - wy) * nor[i + 1] + (vz - wz) * nor[i + 2], k = ka * Math.abs(vn), c = vn * k / (1 + k); vx -= c * nor[i]; vy -= c * nor[i + 1]; vz -= c * nor[i + 2]; q[i] = p[i]; q[i + 1] = p[i + 1]; q[i + 2] = p[i + 2]; p[i] += vx * h; p[i + 1] += vy * h; p[i + 2] += vz * h; }
-      if (this.grab) { const { ids, off, to } = this.grab; for (let k = 0; k < ids.length; k++) { const i = 3 * ids[k]; p[i] += (to[0] + off[3 * k] - p[i]) * .12; p[i + 1] += (to[1] + off[3 * k + 1] - p[i + 1]) * .12; p[i + 2] += (to[2] + off[3 * k + 2] - p[i + 2]) * .12; } }
+      if (this.grab) { const { ids, off, to } = this.grab; for (let k = 0; k < ids.length; k++) { const i = 3 * ids[k], x = (to[0] + off[3 * k] - p[i]) * .06, y = (to[1] + off[3 * k + 1] - p[i + 1]) * .06, z = (to[2] + off[3 * k + 2] - p[i + 2]) * .06, l = Math.sqrt(x * x + y * y + z * z), c = l > PULL ? PULL / l : 1; p[i] += x * c; p[i + 1] += y * c; p[i + 2] += z * c; } }
       for (let i = 0; i < hi.length; i += 4) { const a = hi[i], b = hi[i + 1], c = hi[i + 2], e = hi[i + 3], A = 3 * a, B = 3 * b, C = 3 * c, E = 3 * e, k0 = hk[i], k1 = hk[i + 1], k2 = hk[i + 2], k3 = hk[i + 3], w0 = w[a] * k0, w1 = w[b] * k1, w2 = w[c] * k2, w3 = w[e] * k3, l = -1 / (w0 * k0 + w1 * k1 + w2 * k2 + w3 * k3 + bendA); 
         const x = l * (k0 * p[A] + k1 * p[B] + k2 * p[C] + k3 * p[E]), y = l * (k0 * p[A + 1] + k1 * p[B + 1] + k2 * p[C + 1] + k3 * p[E + 1]), z = l * (k0 * p[A + 2] + k1 * p[B + 2] + k2 * p[C + 2] + k3 * p[E + 2]);
         p[A] += w0 * x; p[A + 1] += w0 * y; p[A + 2] += w0 * z; p[B] += w1 * x; p[B + 1] += w1 * y; p[B + 2] += w1 * z; p[C] += w2 * x; p[C + 1] += w2 * y; p[C + 2] += w2 * z; p[E] += w3 * x; p[E + 1] += w3 * y; p[E + 2] += w3 * z; }
       for (let i = 0; i < el.length; i++) { const a = ei[2 * i], b = ei[2 * i + 1], A = 3 * a, B = 3 * b, x = p[B] - p[A], y = p[B + 1] - p[A + 1], z = p[B + 2] - p[A + 2], L = Math.sqrt(x * x + y * y + z * z), wa = w[a], wb = w[b], c = (L - el[i]) / (L * (wa + wb)); p[A] += x * c * wa; p[A + 1] += y * c * wa; p[A + 2] += z * c * wa; p[B] -= x * c * wb; p[B + 1] -= y * c * wb; p[B + 2] -= z * c * wb; }
       if (s & 1) for (let i = 0; i < this.np; i += 2) { const A = 3 * this.pairs[i], B = 3 * this.pairs[i + 1], x = p[B] - p[A], y = p[B + 1] - p[A + 1], z = p[B + 2] - p[A + 2], l2 = x * x + y * y + z * z; if (l2 >= d2 || l2 < 1e-8) continue; const l = Math.sqrt(l2), c = (d - l) / l * .25; p[A] -= x * c; p[A + 1] -= y * c; p[A + 2] -= z * c; p[B] += x * c; p[B + 1] += y * c; p[B + 2] += z * c; }
       for (let i = 0; i < N; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; let nx = 0, ny = 0, nz = 0, dn = 0;
-        if (y < top && y > yl - eR) { const r2 = x * x + z * z; if (r2 < Ri * Ri) { if (y > yh - .3) { ny = 1; dn = top - y; } } else if (r2 < (Ri + eR) * (Ri + eR)) { const r = Math.sqrt(r2), cy = y < yl ? yl : y > yh ? yh : y, a = r - Ri, b = y - cy, l = Math.sqrt(a * a + b * b); if (l < eR && l > 1e-5) { nx = x / r * a / l; nz = z / r * a / l; ny = b / l; dn = eR - l; } } }
+        if (y < top && (y > yl - eR || q[i + 1] > yh - .3)) { const r2 = x * x + z * z; if (r2 < Ri * Ri) { if (y > yh - .3 || q[i + 1] > yh - .3) { ny = 1; dn = top - y; } } else if (r2 < (Ri + eR) * (Ri + eR)) { const r = Math.sqrt(r2), cy = y < yl ? yl : y > yh ? yh : y, a = r - Ri, b = y - cy, l = Math.sqrt(a * a + b * b); if (l < eR && l > 1e-5) { nx = x / r * a / l; nz = z / r * a / l; ny = b / l; dn = eR - l; } } }
         if (y < .1) { ny = 1; nx = nz = 0; dn = .1 - y; }
         if (dn > 0) { p[i] += nx * dn; p[i + 1] += ny * dn; p[i + 2] += nz * dn; let tx = p[i] - q[i], ty = p[i + 1] - q[i + 1], tz = p[i + 2] - q[i + 2]; const m = tx * nx + ty * ny + tz * nz; tx -= m * nx; ty -= m * ny; tz -= m * nz; const l = Math.sqrt(tx * tx + ty * ty + tz * tz); if (l > 1e-9) { const c = Math.min(1, mu * dn / l); p[i] -= tx * c; p[i + 1] -= ty * c; p[i + 2] -= tz * c; } } }
       const ih = 1 / h; for (let i = 0; i < N; i++) v[i] = (p[i] - q[i]) * ih;

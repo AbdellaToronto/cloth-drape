@@ -9,7 +9,7 @@ const act = {
   wind(m) { if (c) { c.wind = m.v; if (m.v) { mode = 'fall'; told = false; c.calm = 0; } else c.age = Math.min(c.age, 2.4); } },
   fabric(m) { if (c) { c.setFabric(FABRICS[m.fabric]); if (mode === 'rest') mode = 'fall'; c.age = 0; told = false; } },
   grab(m) { if (!c || mode === 'hold' || mode === 'lift') return; c.pick(m.i, 3.2); mode = 'fall'; told = false; }, pull(m) { if (c?.grab) c.grab.to = m.to; }, free() { if (c) { c.grab = null; c.age = Math.min(c.age, 2.4); } },
-  tick(m) { if (m.buf) spare.push(m.buf); if (!c) return; const dt = Math.min(m.dt, 1 / 24) * (m.speed || 1), t0 = performance.now(); let busy = true;
+  tick(m) { if (m.buf) spare.push(m.buf); if (!c) return postMessage({ t: 'idle', id, cost }); const dt = Math.min(m.dt, 1 / 24) * (m.speed || 1), t0 = performance.now(); let busy = true;
     if (mode === 'fall') { c.step(dt, Math.max(4, Math.round(sub * dt * 60))); if (c.calm > .5) { mode = 'rest'; } cost = cost * .9 + (performance.now() - t0) * .1; if (cost > 15 && sub > 7) { if (++slow > 20) { sub--; slow = 0; } } }
     else if (mode === 'lift') { lift.t += m.dt / lift.secs; const k = Math.min(1, lift.t), e = k * k * (3 - 2 * k); for (let i = 0; i < c.n; i++) { const X = c.rest[2 * i], Z = -c.rest[2 * i + 1], r = Math.min(1, e * 1.25), j = 3 * i; c.p[j] = from[j] + (X - from[j]) * e; c.p[j + 1] = from[j + 1] + (y - from[j + 1]) * r; c.p[j + 2] = from[j + 2] + (Z - from[j + 2]) * e; } c.normals(); if (k >= 1) { c.flat(y, () => .5, 0); c.normals(); mode = 'hold'; postMessage({ t: 'lifted', id }); } }
     else busy = false; frame(busy); },
