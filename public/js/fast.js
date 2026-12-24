@@ -10,7 +10,7 @@ export class FastCloth extends Cloth {
     } catch (e) { this.native = false; } }
   setFabric(f) { super.setFabric(f); if (this.native) this.a.wt.view.set(this.w); }
   step(dt, sub) { if (!this.native) return super.step(dt, sub);
-    const { p, v, nor, n, I, F, a, f, table: t } = this, h = dt / sub, P = a.p.view, V = a.v.view, N = a.nor.view, d = this.h * .75; this.findPairs(d); this.age += dt; this.time += dt;
+    const { p, v, nor, n, I, F, a, f, table: t } = this, h = dt / sub, P = a.p.view, V = a.v.view, N = a.nor.view, d = this.h * .75; this.guide(dt); this.findPairs(d); this.age += dt; this.time += dt;
     for (let i = 0, j = 0, k = 0; i < n; i++, j += 3, k += 4) { P[k] = p[j]; P[k + 1] = p[j + 1]; P[k + 2] = p[j + 2]; V[k] = v[j]; V[k + 1] = v[j + 1]; V[k + 2] = v[j + 2]; }
     a.pairs.view.set(this.pairs.subarray(0, this.np)); const g = this.grab; I[4] = this.np; I[5] = sub; I[6] = g ? g.ids.length : 0; if (g) { a.gid.view.set(g.ids); a.goff.view.set(g.off); F[33] = g.to[0]; F[34] = g.to[1]; F[35] = g.to[2]; }
     const late = Math.max(0, this.age - 2.2); F[21] = h; F[22] = f.bend; F[23] = .01966 * .65 / this.rho * h; F[24] = Math.exp(-h * (.25 + Math.min(5, late * 1.6) * (this.wind || g ? .15 : 1))); F[25] = f.mu; F[26] = t.R; F[27] = t.H; F[28] = t.T; F[29] = t.e; F[30] = d; F[31] = this.wind; F[32] = this.time;

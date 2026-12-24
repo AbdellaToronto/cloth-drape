@@ -1,1 +1,48 @@
-<!DOCTYPE html><title>Evenfall</title><p>Being sewn. Back shortly.
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Evenfall: a round tablecloth from a rectangular cloth</title>
+<meta name="description" content="Cut a rectangular cloth once, sew it, and it hangs evenly all the way round a round table. A 3D cloth you can drop, a short spoken lesson, and a cutting plan for your own sizes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e6bfa9">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-mode="home">
+<div id="stage">
+  <canvas id="c" aria-label="A round table and a cloth. Drag to turn the view."></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <header><button id="homeBtn" class="ghost">Evenfall</button><span class="sp"></span><button id="sound" class="ghost" aria-pressed="true">Sound on</button><button id="aboutBtn" class="ghost">About</button></header>
+  <div id="title"><h1>Evenfall</h1><p>One cloth, one cut, and a round table with an even hem.</p></div>
+  <div id="card" role="status" hidden></div>
+  <div id="tools" hidden>
+    <div class="seg" id="touch" role="group" aria-label="What dragging does"><button data-v="turn" aria-pressed="true">Turn the view</button><button data-v="touch" aria-pressed="false">Pull the cloth</button></div>
+    <div class="row"><button id="newCloth">New cloth</button><button id="again">Drop again</button><button id="breeze" aria-pressed="false">Breeze</button></div>
+  </div>
+  <p id="clothName" hidden></p>
+  <p id="busy">Unfolding the cloth</p>
+</div>
+<main id="panel">
+  <section id="home">
+    <p class="lead">A rectangular cloth won’t hang evenly on a round table. Cut it once, in the right place, and it will.</p>
+    <button id="start" class="big">Start the lesson</button>
+    <button id="toTable" class="big second">Try your own sizes</button>
+    <p class="small">About four minutes, spoken by an AI voice, with captions. It stops after each part so you can play.</p>
+  </section>
+  <section id="lesson" hidden>
+    <nav id="tape" aria-label="Parts of the lesson"></nav>
+    <h2 id="chapter"></h2>
+    <p id="caption" aria-live="polite"></p>
+    <div id="widget"></div>
+    <div id="controls"><button id="prev">Back</button><button id="play" class="go">Pause</button><button id="next">Next</button></div>
+  </section>
+  <section id="table" hidden></section>
+</main>
+<dialog id="about"></dialog>
+<noscript>This page needs JavaScript to draw the cloth.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

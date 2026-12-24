@@ -5,7 +5,7 @@
 const G = 386.1, AIR = 0.01966;
 export const FABRICS = {
   silk:   { name: 'Silk',   grams: 70,  bend: 3.5,  mu: .22, stretch: 0 },
-  cotton: { name: 'Cotton', grams: 150, bend: 16,  mu: .34, stretch: 0 },
+  cotton: { name: 'Cotton', grams: 150, bend: 24,  mu: .34, stretch: 0 },
   linen:  { name: 'Linen',  grams: 210, bend: 60,  mu: .36, stretch: 0 },
   felt:   { name: 'Felt',   grams: 420, bend: 900, mu: .5,  stretch: 0 },
 }; // grams per square metre; bend in g in^2/s^2
@@ -36,7 +36,7 @@ export class Cloth {
     for (let i = 0; i < n; i++) { const x = p[3 * i], y = p[3 * i + 1], z = p[3 * i + 2]; if (rest[2 * i] ** 2 + rest[2 * i + 1] ** 2 < R2) continue; const a = Math.floor(x / cell), b = Math.floor(y / cell), c = Math.floor(z / cell);
       for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) for (let j = head[H(a + u, b + v, c + w)]; j >= 0; j = next[j]) { const dx = p[3 * j] - x, dy = p[3 * j + 1] - y, dz = p[3 * j + 2] - z; if (dx * dx + dy * dy + dz * dz > lim) continue; const rx = rest[2 * i] - rest[2 * j], rz = rest[2 * i + 1] - rest[2 * j + 1]; if (rx * rx + rz * rz < 9 * d * d) continue; if (k + 2 <= P.length) { P[k++] = i; P[k++] = j; } }
       const s = H(a, b, c); next[i] = head[s]; head[s] = i; } this.np = k; }
-  step(dt, sub) { const { p, q, v, w, n, nor, ei, el, hi, hk, table: t, f } = this, h = dt / sub, N = 3 * n, bendA = 1 / (f.bend * h * h), ka = AIR * .65 / this.rho * h, d = this.h * .75, d2 = d * d; this.normals(); this.findPairs(d); this.age += dt; this.time += dt;
+  step(dt, sub) { const { p, q, v, w, n, nor, ei, el, hi, hk, table: t, f } = this, h = dt / sub, N = 3 * n, bendA = 1 / (f.bend * h * h), ka = AIR * .65 / this.rho * h, d = this.h * .75, d2 = d * d; this.guide(dt); this.normals(); this.findPairs(d); this.age += dt; this.time += dt;
     const late = Math.max(0, this.age - 2.2), lin = Math.exp(-h * (.25 + Math.min(5, late * 1.6) * (this.wind || this.grab ? .15 : 1))), W = this.wind, top = t.H + .12, Ri = t.R - t.e, eR = t.e + .12, yl = t.H - t.T + t.e, yh = t.H - t.e, mu = f.mu, g = -G * h; let worst = 0;
     for (let s = 0; s < sub; s++) {
       for (let i = 0; i < N; i += 3) { let vx = v[i] * lin, vy = v[i + 1] * lin + g, vz = v[i + 2] * lin, wx = 0, wy = 0, wz = 0; if (W) { const T = this.time, a = p[i], b = p[i + 2], c = p[i + 1]; const gust = W * (.55 + .45 * Math.sin(T * 1.7 + a * .035 + b * .02)); wx = gust * (.8 + .5 * Math.sin(T * 2.3 + b * .11 + c * .2)); wz = gust * (.35 + .6 * Math.sin(T * 1.9 + a * .13 + 2)); wy = gust * .35 * Math.sin(T * 3.1 + a * .09 + b * .07); }
@@ -54,6 +54,8 @@ export class Cloth {
       const ih = 1 / h; for (let i = 0; i < N; i++) v[i] = (p[i] - q[i]) * ih;
     }
     for (let i = 0; i < N; i += 3) { const s = v[i] ** 2 + v[i + 1] ** 2 + v[i + 2] ** 2; worst += s; } this.rms = Math.sqrt(worst / n); this.calm = this.rms < .35 && !this.wind && !this.grab ? this.calm + dt : 0; }
+  // two hands keep the middle over the table until it lands
+  guide(dt) { if (this.age > 1.1 || this.grab) return; const { p, v, rest, n } = this, k = 1 - Math.exp(-dt * 9); for (let i = 0; i < n; i++) { const X = rest[2 * i], Z = -rest[2 * i + 1], d = X * X + Z * Z; if (d > 324) continue; const f = k * (1 - d / 324), a = 3 * i; p[a] += (X - p[a]) * f; p[a + 2] += (Z - p[a + 2]) * f; v[a] *= 1 - f; v[a + 2] *= 1 - f; } }
   pick(i, R) { const ids = [], off = [], a = 3 * i, r = this.rest; for (let j = 0; j < this.n; j++) if ((r[2 * j] - r[2 * i]) ** 2 + (r[2 * j + 1] - r[2 * i + 1]) ** 2 < R * R) { ids.push(j); off.push(this.p[3 * j] - this.p[a], this.p[3 * j + 1] - this.p[a + 1], this.p[3 * j + 2] - this.p[a + 2]); } this.grab = { ids, off, to: [this.p[a], this.p[a + 1], this.p[a + 2]] }; this.calm = 0; }
   stretch() { let m = 0, s = 0; const { ei, el, p } = this; for (let i = 0; i < el.length; i++) { const A = 3 * ei[2 * i], B = 3 * ei[2 * i + 1], e = Math.abs(Math.hypot(p[A] - p[B], p[A + 1] - p[B + 1], p[A + 2] - p[B + 2]) / el[i] - 1); s += e; m = Math.max(m, e); } return { mean: s / el.length, max: m }; }
   // the hem as it hangs: radius and height by angle, and how many times it goes out and in
