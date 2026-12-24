@@ -1,17 +1,15 @@
 import http from 'http'; import fs from 'fs'; import path from 'path'; import zlib from 'zlib'; import { createHash } from 'crypto'; import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', woff2: 'font/woff2', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
-const cache = new Map(); let maker = null;
-if (process.env.OPENAI_API_KEY && fs.existsSync(path.join(ROOT, '../voice/make.mjs'))) import('../voice/make.mjs').then(m => { maker = m; m.make(); });
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json; charset=utf-8', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', mp3: 'audio/mpeg', wasm: 'application/wasm', woff2: 'font/woff2', webmanifest: 'application/manifest+json', txt: 'text/plain; charset=utf-8' };
+const cache = new Map(); let clips = null; import('./clips.js').then(m => { clips = m; return m.start(); }).catch(e => console.error('[clips]', e.message));
 function load(f) { const st = fs.statSync(f); let c = cache.get(f); if (!c || c.m !== st.mtimeMs) { const raw = fs.readFileSync(f), ext = path.extname(f).slice(1), text = /^(html|js|css|json|svg|webmanifest|txt)$/.test(ext); c = { m: st.mtimeMs, raw, gz: text ? zlib.gzipSync(raw, { level: 9 }) : null, type: TYPES[ext] || 'application/octet-stream', tag: '"' + createHash('sha1').update(raw).digest('base64').slice(0, 16) + '"' }; cache.set(f, c); } return c; }
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), base = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' };
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, base); return res.end(); }
-  if (u.pathname === '/api/health') { res.writeHead(200, { ...base, 'content-type': TYPES.json, 'cache-control': 'no-store' }); return res.end(JSON.stringify({ ok: true, app: 'evenfall', maker: maker ? maker.state() : null })); }
-  if (maker && u.pathname.startsWith('/draft/')) { const b = maker.get(u.pathname.slice(7)); res.writeHead(b ? 200 : 404, { ...base, 'content-type': b?.type || 'text/plain' }); return res.end(b?.body); }
+  if (u.pathname === '/api/health') { res.writeHead(200, { ...base, 'content-type': TYPES.json, 'cache-control': 'no-store' }); return res.end(JSON.stringify({ ok: true, app: 'evenfall', voice: clips ? clips.state() : null })); }
   let p; try { p = decodeURIComponent(u.pathname); } catch { p = '/404'; } if (p.endsWith('/')) p += 'index.html';
   const f = path.join(ROOT, p); if (!f.startsWith(ROOT + path.sep)) { res.writeHead(404, base); return res.end(); }
-  let c; try { c = load(f); } catch { res.writeHead(404, { ...base, 'content-type': TYPES.txt }); return res.end('Not found'); }
+  const vm = /^\/voice\/(marin|cedar)\/([a-z]+)\.mp3$/.exec(p); let c; try { if (vm) { const raw = clips?.clip(vm[1] + '/' + vm[2]); if (!raw) throw 0; c = { raw, gz: null, type: TYPES.mp3, tag: '"' + createHash('sha1').update(raw).digest('base64').slice(0, 16) + '"' }; } else if (p === '/voice/words.json') { const raw = Buffer.from(JSON.stringify(clips?.words() || {})); c = { raw, gz: zlib.gzipSync(raw), type: TYPES.json, tag: '"' + createHash('sha1').update(raw).digest('base64').slice(0, 16) + '"' }; } else c = load(f); } catch { res.writeHead(404, { ...base, 'content-type': TYPES.txt }); return res.end('Not found'); }
   const long = /^\/(vendor|fonts)\//.test(p), h = { ...base, 'content-type': c.type, etag: c.tag, 'cache-control': long ? 'public, max-age=604800' : 'no-cache', vary: 'accept-encoding', 'accept-ranges': 'bytes' };
   if (req.headers['if-none-match'] === c.tag) { res.writeHead(304, h); return res.end(); }
   const r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''); // phones ask for audio in pieces

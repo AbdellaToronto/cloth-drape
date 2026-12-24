@@ -1,0 +1,33 @@
+// The inner loop of public/js/cloth.js in C, built to WebAssembly by solver/build.sh. Same steps, same units.
+#include <wasm_simd128.h>
+#define EX(n) __attribute__((export_name(n)))
+typedef float f32; typedef int i32;
+#define sq __builtin_sqrtf
+#define fabs1 __builtin_fabsf
+extern unsigned char __heap_base; static unsigned long top = 0;
+__attribute__((import_module("m"), import_name("sin"))) f32 msin(f32);
+EX("alloc") void *alloc(unsigned long b) { if (!top) top = (unsigned long)&__heap_base; top = (top + 15) & ~15ul; void *r = (void *)top; top += b; unsigned long need = (top + 65535) >> 16, have = __builtin_wasm_memory_size(0); if (need > have) __builtin_wasm_memory_grow(0, need - have); return r; }
+EX("reset") void reset(void) { top = 0; }
+typedef struct { i32 n, ne, nh, nt, np, sub, grabN, w; f32 *p, *q, *v, *nor, *wt; i32 *tris, *ei; f32 *el; i32 *hi; f32 *hk; i32 *pairs; i32 *gid; f32 *goff; f32 h, bend, ka, lin, mu, R, H, T, e, d, wind, time, gx, gy, gz, rms; } S;
+EX("normals") void normals(S *s) { f32 *p = s->p, *N = s->nor; i32 n = s->n; for (i32 i = 0; i < 4 * n; i++) N[i] = 0; for (i32 t = 0; t < 3 * s->nt; t += 3) { f32 *a = p + 4 * s->tris[t], *b = p + 4 * s->tris[t + 1], *c = p + 4 * s->tris[t + 2]; f32 ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; v128_t f = wasm_f32x4_make(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx, 0); for (i32 k = 0; k < 3; k++) { f32 *m = N + 4 * s->tris[t + k]; wasm_v128_store(m, wasm_f32x4_add(wasm_v128_load(m), f)); } }
+  for (i32 i = 0; i < 4 * n; i += 4) { f32 l = sq(N[i] * N[i] + N[i + 1] * N[i + 1] + N[i + 2] * N[i + 2]); l = l > 0 ? 1 / l : 0; N[i] *= l; N[i + 1] *= l; N[i + 2] *= l; } }
+EX("run") void run(S *s) {
+  const i32 n = s->n; f32 *restrict p = s->p, *restrict q = s->q, *restrict v = s->v; const f32 *nor = s->nor, *w = s->wt; const f32 h = s->h, ih = 1 / h, bendA = 1 / (s->bend * h * h), top_ = s->H + .12f, Ri = s->R - s->e, eR = s->e + .12f, yl = s->H - s->T + s->e, yh = s->H - s->e, mu = s->mu, g = -386.1f * h, W = s->wind, T = s->time, d = s->d, d2 = d * d; double worst = 0;
+  for (i32 u = 0; u < s->sub; u++) {
+    for (i32 i = 0; i < 4 * n; i += 4) { f32 vx = v[i] * s->lin, vy = v[i + 1] * s->lin + g, vz = v[i + 2] * s->lin, wx = 0, wy = 0, wz = 0; if (W != 0) { f32 a = p[i], b = p[i + 2], c = p[i + 1], G = W * (.55f + .45f * msin(T * 1.7f + a * .035f + b * .02f)); wx = G * (.8f + .5f * msin(T * 2.3f + b * .11f + c * .2f)); wz = G * (.35f + .6f * msin(T * 1.9f + a * .13f + 2)); wy = G * .35f * msin(T * 3.1f + a * .09f + b * .07f); }
+      f32 vn = (vx - wx) * nor[i] + (vy - wy) * nor[i + 1] + (vz - wz) * nor[i + 2], k = s->ka * fabs1(vn), c = vn * k / (1 + k); v128_t P = wasm_v128_load(p + i); wasm_v128_store(q + i, P); wasm_v128_store(p + i, wasm_f32x4_add(P, wasm_f32x4_make((vx - c * nor[i]) * h, (vy - c * nor[i + 1]) * h, (vz - c * nor[i + 2]) * h, 0))); }
+    for (i32 k = 0; k < s->grabN; k++) { f32 *a = p + 4 * s->gid[k], *o = s->goff + 3 * k; a[0] += (s->gx + o[0] - a[0]) * .12f; a[1] += (s->gy + o[1] - a[1]) * .12f; a[2] += (s->gz + o[2] - a[2]) * .12f; }
+    const v128_t A = wasm_f32x4_splat(bendA);
+    for (i32 i = 0; i < 4 * s->nh; i += 4) { const i32 *I = s->hi + i; f32 *a = p + 4 * I[0], *b = p + 4 * I[1], *c = p + 4 * I[2], *e = p + 4 * I[3]; const v128_t K = wasm_v128_load(s->hk + i), WT = wasm_f32x4_make(w[I[0]], w[I[1]], w[I[2]], w[I[3]]), WK = wasm_f32x4_mul(K, WT); v128_t m = wasm_f32x4_mul(WK, K); f32 den = wasm_f32x4_extract_lane(m, 0) + wasm_f32x4_extract_lane(m, 1) + wasm_f32x4_extract_lane(m, 2) + wasm_f32x4_extract_lane(m, 3) + bendA;
+      v128_t pa = wasm_v128_load(a), pb = wasm_v128_load(b), pc = wasm_v128_load(c), pe = wasm_v128_load(e); v128_t C = wasm_f32x4_add(wasm_f32x4_add(wasm_f32x4_mul(pa, wasm_i32x4_shuffle(K, K, 0, 0, 0, 0)), wasm_f32x4_mul(pb, wasm_i32x4_shuffle(K, K, 1, 1, 1, 1))), wasm_f32x4_add(wasm_f32x4_mul(pc, wasm_i32x4_shuffle(K, K, 2, 2, 2, 2)), wasm_f32x4_mul(pe, wasm_i32x4_shuffle(K, K, 3, 3, 3, 3)))); C = wasm_f32x4_mul(C, wasm_f32x4_splat(-1 / den));
+      wasm_v128_store(a, wasm_f32x4_add(pa, wasm_f32x4_mul(C, wasm_i32x4_shuffle(WK, WK, 0, 0, 0, 0)))); wasm_v128_store(b, wasm_f32x4_add(pb, wasm_f32x4_mul(C, wasm_i32x4_shuffle(WK, WK, 1, 1, 1, 1)))); wasm_v128_store(c, wasm_f32x4_add(pc, wasm_f32x4_mul(C, wasm_i32x4_shuffle(WK, WK, 2, 2, 2, 2)))); wasm_v128_store(e, wasm_f32x4_add(pe, wasm_f32x4_mul(C, wasm_i32x4_shuffle(WK, WK, 3, 3, 3, 3)))); }
+    for (i32 i = 0; i < s->ne; i++) { i32 ia = s->ei[2 * i], ib = s->ei[2 * i + 1]; f32 *a = p + 4 * ia, *b = p + 4 * ib; v128_t pa = wasm_v128_load(a), pb = wasm_v128_load(b), D = wasm_f32x4_sub(pb, pa), D2 = wasm_f32x4_mul(D, D); f32 L = sq(wasm_f32x4_extract_lane(D2, 0) + wasm_f32x4_extract_lane(D2, 1) + wasm_f32x4_extract_lane(D2, 2)), wa = w[ia], wb = w[ib], c = (L - s->el[i]) / (L * (wa + wb) + 1e-12f); wasm_v128_store(a, wasm_f32x4_add(pa, wasm_f32x4_mul(D, wasm_f32x4_splat(c * wa)))); wasm_v128_store(b, wasm_f32x4_sub(pb, wasm_f32x4_mul(D, wasm_f32x4_splat(c * wb)))); }
+    if (u & 1) for (i32 i = 0; i < s->np; i += 2) { f32 *a = p + 4 * s->pairs[i], *b = p + 4 * s->pairs[i + 1], x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], l2 = x * x + y * y + z * z; if (l2 >= d2 || l2 < 1e-8f) continue; f32 l = sq(l2), c = (d - l) / l * .25f; a[0] -= x * c; a[1] -= y * c; a[2] -= z * c; b[0] += x * c; b[1] += y * c; b[2] += z * c; }
+    for (i32 i = 0; i < 4 * n; i += 4) { f32 x = p[i], y = p[i + 1], z = p[i + 2], nx = 0, ny = 0, nz = 0, dn = 0;
+      if (y < top_ && y > yl - eR) { f32 r2 = x * x + z * z; if (r2 < Ri * Ri) { if (y > yh - .3f) { ny = 1; dn = top_ - y; } } else if (r2 < (Ri + eR) * (Ri + eR)) { f32 r = sq(r2), cy = y < yl ? yl : y > yh ? yh : y, a = r - Ri, b = y - cy, l = sq(a * a + b * b); if (l < eR && l > 1e-5f) { nx = x / r * a / l; nz = z / r * a / l; ny = b / l; dn = eR - l; } } }
+      if (y < .1f) { ny = 1; nx = nz = 0; dn = .1f - y; }
+      if (dn > 0) { p[i] += nx * dn; p[i + 1] += ny * dn; p[i + 2] += nz * dn; f32 tx = p[i] - q[i], ty = p[i + 1] - q[i + 1], tz = p[i + 2] - q[i + 2], m = tx * nx + ty * ny + tz * nz; tx -= m * nx; ty -= m * ny; tz -= m * nz; f32 l = sq(tx * tx + ty * ty + tz * tz); if (l > 1e-9f) { f32 c = mu * dn / l; if (c > 1) c = 1; p[i] -= tx * c; p[i + 1] -= ty * c; p[i + 2] -= tz * c; } } }
+    v128_t IH = wasm_f32x4_splat(ih); for (i32 i = 0; i < 4 * n; i += 4) wasm_v128_store(v + i, wasm_f32x4_mul(wasm_f32x4_sub(wasm_v128_load(p + i), wasm_v128_load(q + i)), IH));
+  }
+  for (i32 i = 0; i < 4 * n; i += 4) worst += v[i] * v[i] + v[i + 1] * v[i + 1] + v[i + 2] * v[i + 2]; s->rms = sq((f32)(worst / n));
+}

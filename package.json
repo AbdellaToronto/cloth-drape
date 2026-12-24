@@ -1,1 +1,16 @@
-{ "name": "evenfall", "version": "1.0.0", "private": true, "type": "module", "description": "How to cut a rectangular cloth so it hangs evenly round a round table", "scripts": { "start": "node server/index.js" }, "engines": { "node": ">=22" } }
+{
+  "name": "evenfall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "How to cut a rectangular cloth so it hangs evenly round a round table",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "pg": "^8"
+  }
+}
