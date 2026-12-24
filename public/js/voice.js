@@ -10,9 +10,11 @@ export function plan(text, words, length) { const cues = {}, tok = []; for (cons
   return { cues: Object.fromEntries(Object.entries(cues).map(([k, i]) => [k, Math.max(0, T[i] - .12)])), lines: out, length }; }
 export class Voice { constructor() { this.a = new Audio(); this.a.preload = 'auto'; this.who = 'marin'; this.words = null; this.on = true; this.t = 0; this.rate = 1; this.playing = false; this.clip = null; this.real = false; this.a.addEventListener('ended', () => { if (this.real) { this.t = this.clip.length; } }); this.a.addEventListener('error', () => { this.real = false; }); }
   async load() { try { const r = await fetch('voice/words.json'); if (r.ok) this.words = await r.json(); } catch { } return this; }
-  open(id) { const c = CHAPTERS.find(c => c.id === id), w = this.words?.[this.who]?.[id]; this.clip = plan(c.text, w?.words, w?.duration); this.id = id; this.t = 0; this.real = !!w; if (w) { this.a.src = `voice/${this.who}/${id}.mp3`; this.a.muted = !this.on; } return this.clip; }
+  open(id) { const c = CHAPTERS.find(c => c.id === id), w = this.words?.[this.who]?.[id]; this.clip = plan(c.text, w?.words, w?.duration); this.id = id; this.t = 0; this.real = !!w; if (w) { this.a.src = this.url(id); this.a.muted = !this.on; } return this.clip; }
+  url(id) { return `voice/${this.who}/${id}.mp3?v=${this.words?.[this.who]?.[id]?.v || 0}`; }
+  warm(id) { if (this.words?.[this.who]?.[id]) fetch(this.url(id)).catch(() => { }); }
   unlock() { this.a.play?.().then(() => { if (!this.playing) this.a.pause(); }).catch(() => { }); }
   play() { this.playing = true; if (this.real) this.a.play().catch(() => { this.real = false; }); } pause() { this.playing = false; this.a.pause(); }
   mute(on) { this.on = on; this.a.muted = !on; }
-  tick(dt) { if (!this.playing || !this.clip) return this.t; if (this.real) { const t = this.a.currentTime; if (!this.a.ended) this.t = Math.max(t, Math.min(this.t + dt * .5, t + .1)); this.stall = t === this.last ? (this.stall || 0) + dt : 0; this.last = t; if (this.stall > 4 && !this.a.ended) { this.real = false; } } else this.t += dt; if (this.t >= this.clip.length) { this.t = this.clip.length; this.playing = false; this.a.pause(); } return this.t; }
+  tick(dt) { if (!this.playing || !this.clip) return this.t; if (this.real) { const t = this.a.currentTime; if (!this.a.ended) this.t = Math.max(t, Math.min(this.t + dt * .5, t + .1)); this.stall = t === this.last ? (this.stall || 0) + dt : 0; this.last = t; if (this.stall > (this.a.readyState < 3 ? 15 : 5) && !this.a.ended) { this.real = false; this.a.pause(); } } else this.t += dt; if (this.t >= this.clip.length) { this.t = this.clip.length; this.playing = false; this.a.pause(); } return this.t; }
 }

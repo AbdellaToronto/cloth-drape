@@ -13,7 +13,7 @@ export class Stage {
   frame(now) { const dt = Math.min(.1, (now - (this.last ?? now)) / 1000); this.last = now; if (!this.held) for (const t of [...this.tw]) { t.t += dt; const k = Math.min(1, t.t / t.s); t.f(t.e(k)); this.idle = 0; if (k >= 1) { this.tw.delete(t); t.done(); } }
     if (this.tock) { this.tock = false; const buf = this.buf; this.buf = null; this.send({ t: 'tick', dt, speed: this.speed, buf }, buf ? [buf] : []); }
     const v = this.room.view, g = this.room.goal, moving = Math.abs(v.yaw - g.yaw) + Math.abs(v.pitch - g.pitch) > 2e-4 || Math.abs(v.dist - g.dist) + Math.abs(v.x - g.x) + Math.abs(v.y - g.y) + Math.abs(v.z - g.z) > .02 || this.room.flat.length; this.idle = moving ? 0 : (this.idle || 0) + 1;
-    if (this.idle < 4) { this.room.draw(dt); this.place(); if (dt > .03) { if (++this.slowFrames > 45 && this.dpr > 1.1) { this.dpr = Math.max(1, this.dpr * .8); this.slowFrames = 0; this.resize(); } } else this.slowFrames = Math.max(0, this.slowFrames - 1); } return dt; }
+    if (this.idle < 4) { this.room.draw(dt); this.place(); if (dt > .03) { if (++this.slowFrames > 45 && this.dpr > 1.3) { this.dpr = Math.max(1.25, this.dpr * .8); this.slowFrames = 0; this.resize(); } } else this.slowFrames = Math.max(0, this.slowFrames - 1); } return dt; }
   tween(s, f, e = ease) { return new Promise(done => { const t = { t: 0, s: Math.max(.01, s), f, e, done }; this.tw.add(t); f(0); }); }
   sleep(s) { return this.tween(s, () => { }); }
   stop() { this.epoch = (this.epoch || 0) + 1; this.tw.clear(); this._lifted = this._rest = null; } // whatever was waiting is abandoned with its chapter
